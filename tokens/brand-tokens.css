@@ -1,0 +1,61 @@
+/* Blasto Inc — Official Brand Design Tokens (Light & Dark) */
+:root {
+  /* Light Theme (Default) */
+  --blasto-bg: #f7f6f2;
+  --blasto-surface: #fffefa;
+  --blasto-ink: #1f1e1d;
+  --blasto-muted: #5b5c53;
+  --blasto-line: #d9d9cf;
+  --blasto-accent: #ad4828;
+  --blasto-accent-vibrant: #f44d18;
+  --blasto-accent-soft: #fff1e6;
+
+  /* Gradients */
+  --blasto-grad-ember-light: linear-gradient(135deg, #f44d18 0%, #ad4828 100%);
+  --blasto-grad-ember-solid: linear-gradient(135deg, #f9633a 0%, #f44d18 50%, #ad4828 100%);
+  --blasto-grad-peach-dark: linear-gradient(135deg, #ffb494 0%, #f29a75 55%, #f44d18 100%);
+
+  /* Typography */
+  --blasto-font-display: 'Space Grotesk', 'Plus Jakarta Sans', Arial, sans-serif;
+  --blasto-font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --blasto-font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+
+  /* Radii & Spacing */
+  --blasto-radius-sm: 6px;
+  --blasto-radius-md: 10px;
+  --blasto-radius-lg: 16px;
+  --blasto-radius-tile: 21.875%;
+  --blasto-radius-pill: 9999px;
+
+  --blasto-space-xs: 4px;
+  --blasto-space-sm: 8px;
+  --blasto-space-md: 16px;
+  --blasto-space-lg: 24px;
+  --blasto-space-xl: 40px;
+  --blasto-space-2xl: 64px;
+}
+
+[data-theme="dark"],
+.theme-dark {
+  --blasto-bg: #1f1e1d;
+  --blasto-surface: #282725;
+  --blasto-ink: #f7f6f2;
+  --blasto-muted: #a9a79d;
+  --blasto-line: #3a3936;
+  --blasto-accent: #f29a75;
+  --blasto-accent-vibrant: #f44d18;
+  --blasto-accent-soft: #2e2521;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --blasto-bg: #1f1e1d;
+    --blasto-surface: #282725;
+    --blasto-ink: #f7f6f2;
+    --blasto-muted: #a9a79d;
+    --blasto-line: #3a3936;
+    --blasto-accent: #f29a75;
+    --blasto-accent-vibrant: #f44d18;
+    --blasto-accent-soft: #2e2521;
+  }
+}

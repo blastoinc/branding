@@ -1,0 +1,69 @@
+{
+  "$schema": "https://blasto.dev/schemas/brand-tokens.v1.json",
+  "brand": "Blasto Inc",
+  "version": "1.0.0",
+  "colors": {
+    "light": {
+      "bg": "#f7f6f2",
+      "surface": "#fffefa",
+      "ink": "#1f1e1d",
+      "muted": "#5b5c53",
+      "line": "#d9d9cf",
+      "accent": "#ad4828",
+      "accentVibrant": "#f44d18",
+      "accentSoft": "#fff1e6"
+    },
+    "dark": {
+      "bg": "#1f1e1d",
+      "surface": "#282725",
+      "ink": "#f7f6f2",
+      "muted": "#a9a79d",
+      "line": "#3a3936",
+      "accent": "#f29a75",
+      "accentVibrant": "#f44d18",
+      "accentHighlight": "#ffb494"
+    },
+    "gradients": {
+      "emberLight": "linear-gradient(135deg, #f44d18 0%, #ad4828 100%)",
+      "emberSolid": "linear-gradient(135deg, #f9633a 0%, #f44d18 50%, #ad4828 100%)",
+      "peachDark": "linear-gradient(135deg, #ffb494 0%, #f29a75 55%, #f44d18 100%)"
+    }
+  },
+  "typography": {
+    "display": {
+      "family": "'Space Grotesk', 'Plus Jakarta Sans', Arial, sans-serif",
+      "weights": [
+        500,
+        700
+      ],
+      "wordmarkTracking": "-0.055em"
+    },
+    "body": {
+      "family": "'Inter', system-ui, -apple-system, sans-serif",
+      "weights": [
+        400,
+        500,
+        600,
+        700
+      ]
+    },
+    "mono": {
+      "family": "ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace"
+    }
+  },
+  "radii": {
+    "sm": "6px",
+    "md": "10px",
+    "lg": "16px",
+    "tile": "21.875%",
+    "pill": "9999px"
+  },
+  "spacing": {
+    "xs": "4px",
+    "sm": "8px",
+    "md": "16px",
+    "lg": "24px",
+    "xl": "40px",
+    "2xl": "64px"
+  }
+}

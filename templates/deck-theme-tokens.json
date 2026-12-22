@@ -1,0 +1,43 @@
+{
+  "name": "Blasto Inc Presentation Theme",
+  "aspectRatio": "16:9",
+  "dimensionsInches": {
+    "width": 13.333,
+    "height": 7.5
+  },
+  "palette": {
+    "lightSlideBg": "#f7f6f2",
+    "lightCardBg": "#fffefa",
+    "lightInk": "#1f1e1d",
+    "lightMuted": "#5b5c53",
+    "lightBorder": "#d9d9cf",
+    "lightAccent": "#ad4828",
+    "lightAccentVibrant": "#f44d18",
+    "darkSlideBg": "#1f1e1d",
+    "darkCardBg": "#282725",
+    "darkInk": "#f7f6f2",
+    "darkMuted": "#a9a79d",
+    "darkBorder": "#3a3936",
+    "darkAccent": "#f29a75"
+  },
+  "typography": {
+    "headlineFont": "Space Grotesk",
+    "bodyFont": "Inter",
+    "monoFont": "JetBrains Mono",
+    "scalePt": {
+      "coverTitle": 44,
+      "slideTitle": 28,
+      "sectionHeader": 20,
+      "cardTitle": 16,
+      "body": 14,
+      "caption": 11,
+      "eyebrow": 10
+    }
+  },
+  "layout": {
+    "marginX": 0.65,
+    "marginY": 0.55,
+    "cardRadius": 0.14,
+    "logoPlacement": "top-left or bottom-right footer lockup"
+  }
+}
