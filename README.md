@@ -27,6 +27,7 @@ Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Gr
 | `repo-icons/` | Individual `<repo>.svg` + `<repo>-512.png` icons for all 18 `blastoinc` repos + `repo-icons-sheet.png` |
 | `social-previews/` | Individual `<repo>-social.png` (1280×640) GitHub social preview banners for all 18 repos + `repo-banners-sheet.png` |
 | `templates/` | `slide-palette-spec.md` and `deck-theme-tokens.json` for presentations and brochures |
+| `spec/` | `branding.blastospec`, the BlastoSpec for this repository (JSON content) |
 
 ---
 

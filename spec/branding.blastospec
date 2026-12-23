@@ -1,0 +1,97 @@
+{
+  "version": 5,
+  "kind": "brand",
+  "name": "Blasto Inc Branding",
+  "owner": "Blasto Inc",
+  "repository": "blastoinc/branding",
+  "revision": 1,
+  "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens and slide deck theme specifications.",
+  "sources": ["README.md", "BRAND_GUIDELINES.md"],
+  "contents": {
+    "logos/": "Speed-B square marks (light, dark, solid, transparent), horizontal lockups (Blasto and Blasto Inc), favicon.svg, favicon.ico, favicon-32x32.png, apple-touch-icon.png, PWA icons and og-image-{light,dark}.png.",
+    "repo-icons/": "<repo>.svg and <repo>-512.png icons for all 18 repositories, plus repo-icons-sheet.png.",
+    "social-previews/": "<repo>-social.png GitHub social preview banners (1280x640) for all 18 repositories, plus repo-banners-sheet.png.",
+    "tokens/": "brand-tokens.json and brand-tokens.css with light and dark theme tokens.",
+    "templates/": "slide-palette-spec.md and deck-theme-tokens.json for presentations and brochures."
+  },
+  "repositories": {
+    "Platform & Core": ["blasto", "core", "node-desktop"],
+    "Blasto Bots": ["bots", "bots-mobile", "bots-desktop"],
+    "Blasto Vibe": ["vibe", "vibe-mobile", "vibe-desktop"],
+    "Blasto Pulse": ["pulse", "pulse-mobile", "pulse-desktop"],
+    "Command Center": ["command-center", "command-center-desktop", "command-center-mobile"],
+    "Ops, Web & Brand": ["admin", "website", "branding"]
+  },
+  "palette": {
+    "light": {
+      "bg": "#f7f6f2",
+      "surface": "#fffefa",
+      "ink": "#1f1e1d",
+      "muted": "#5b5c53",
+      "line": "#d9d9cf",
+      "accent": "#ad4828",
+      "accentVibrant": "#f44d18"
+    },
+    "dark": {
+      "bg": "#1f1e1d",
+      "surface": "#282725",
+      "ink": "#f7f6f2",
+      "muted": "#a9a79d",
+      "line": "#3a3936",
+      "accent": "#f29a75",
+      "accentVibrant": "#f44d18"
+    }
+  },
+  "typography": {
+    "display": "Space Grotesk Bold (700)",
+    "body": "Inter (400 to 600)",
+    "code": "System monospace, uppercase for section eyebrows"
+  },
+  "invariants": [
+    {
+      "id": "palette",
+      "rule": "Use only the approved Blasto Inc palette. Never recolor the mark outside it.",
+      "severity": "must"
+    },
+    {
+      "id": "logo-integrity",
+      "rule": "Never stretch, skew, rotate or redraw the Speed-B geometry. Never put drop shadows, outer glows or busy photography directly behind the transparent lockup.",
+      "severity": "must"
+    },
+    {
+      "id": "lockup-contrast",
+      "rule": "Match light lockups to light backgrounds and dark lockups to dark backgrounds.",
+      "severity": "must"
+    },
+    {
+      "id": "clearspace-and-size",
+      "rule": "Keep clearspace of at least 0.5 times the Speed-B mark height on all four sides. Never render the standalone mark below 16 px height or a horizontal lockup below 24 px height.",
+      "severity": "must"
+    },
+    {
+      "id": "repository-icons",
+      "rule": "All 18 repositories share the 512x512 rounded-square tile (rx=112) with the Speed-B signature at the top left. Desktop repositories carry a monitor badge and mobile repositories a smartphone badge in the bottom-right corner. Web, API and platform repositories carry no badge.",
+      "severity": "must"
+    },
+    {
+      "id": "social-previews",
+      "rule": "Social previews are 1280x640 dark cards with the repository icon, the blastoinc/<repo> title, a concise subtitle and a subtle dot-grid texture.",
+      "severity": "must"
+    },
+    {
+      "id": "official-names",
+      "rule": "Use only official Blasto Inc and product-family names: Blasto, Core, Node, Bots, Vibe, Pulse, Command Center and Admin. Never include personal developer handles, legacy internal codenames or pre-brand identifiers in any asset, file name, metadata or copy.",
+      "severity": "must"
+    },
+    {
+      "id": "spanish-register",
+      "rule": "Always use formal usted in all Spanish marketing, UI, decks, brochures and web copy.",
+      "severity": "must"
+    },
+    {
+      "id": "voice",
+      "rule": "Write crisp, direct, engineering-forward and exception-first copy. Avoid hype and filler.",
+      "severity": "must"
+    }
+  ]
+}
