@@ -1,4 +1,4 @@
-# Blasto Inc — Brand Guidelines
+# Blasto Inc Brand Guidelines
 
 This document is the single source of truth for the Blasto Inc visual identity, voice, and asset usage across web, desktop, mobile, documentation, decks, and repositories.
 
@@ -63,7 +63,7 @@ See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readabl
 - **Platform differentiation:**
   - Web / API / Platform repos use the clean base glyph with no corner badge.
   - Desktop repos (`*-desktop`) carry a minimalist **monitor** badge in the bottom-right corner.
-  - Mobile repos (`*-app`, `*-mobile`) carry a minimalist **smartphone** badge in the bottom-right corner.
+  - Mobile repos (`*-mobile`) carry a minimalist **smartphone** badge in the bottom-right corner.
 - **GitHub Social Previews (`social-previews/`):** Standardized `1280×640` (2:1) dark editorial cards featuring the repo icon, `blastoinc/<repo>` title, concise subtitle, and subtle dot-grid texture.
 
 ---

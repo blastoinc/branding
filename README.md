@@ -1,4 +1,4 @@
-# Blasto Inc — Branding
+# Blasto Inc Branding
 
 Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens, and slide deck theme specifications.
 
@@ -35,8 +35,8 @@ Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Gr
 | Family | Repositories |
 |---|---|
 | **Platform & Core** | `blasto`, `core`, `node-desktop` |
-| **Blasto Bots** | `bots`, `bots-app`, `bots-desktop` |
-| **Blasto Vibe** | `vibe`, `vibe-app`, `vibe-desktop` |
+| **Blasto Bots** | `bots`, `bots-mobile`, `bots-desktop` |
+| **Blasto Vibe** | `vibe`, `vibe-mobile`, `vibe-desktop` |
 | **Blasto Pulse** | `pulse`, `pulse-mobile`, `pulse-desktop` |
 | **Command Center** | `command-center`, `command-center-desktop`, `command-center-mobile` |
 | **Ops, Web & Brand** | `admin`, `website`, `branding` |
