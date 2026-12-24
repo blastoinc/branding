@@ -55,8 +55,8 @@ Applies to Core, Vibe, Bots, Pulse, Admin, Command Center, the desktop and mobil
 
 See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readable tokens, and `ui/` for the shared components.
 
-### Ember Palette (Logos, Repository Icons, Social Previews & Decks)
-These assets keep the warm ember palette. Do not use it for product UI.
+### Ember Palette (Logos, Repository Icons & Decks)
+These assets keep the warm ember palette. Do not use it for product UI. Open Graph cards and GitHub social previews use the 06 Light / 03 Dark palette above (the logo lockups and marks inside them keep the ember logo colors).
 
 #### Ember Light
 | Color | Hex | Role |
@@ -120,7 +120,7 @@ See `templates/deck-theme-tokens.json` for the machine-readable deck values.
   - Desktop repos (`*-desktop`) carry a minimalist **monitor** badge in the bottom-right corner.
   - Mobile repos (`*-mobile`) carry a minimalist **smartphone** badge in the bottom-right corner.
 - **Cross-App Switcher** uses the same 20 px base icons without platform badges and untranslated app names on every platform. Show only entitled apps in the order defined by [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json). With one or fewer apps, show only the static current app icon and name.
-- **GitHub Social Previews (`social-previews/`):** Standardized `1280×640` (2:1) dark editorial cards featuring the repo icon, `blastoinc/<repo>` title, concise subtitle, and subtle dot-grid texture.
+- **GitHub Social Previews (`social-previews/`):** Standardized `1280×640` (2:1) dark editorial cards on the 03 Dark (Dusk Atelier) canvas (`#141318`), featuring the repo icon, `blastoinc/<repo>` title, concise subtitle, and subtle dot-grid texture. The Open Graph cards `logos/og-image-light.png` (06 Light, `#F8F7FC`) and `logos/og-image-dark.png` (03 Dark) are `1200×630`. Regenerate all of them with `node scripts/generate-og-social.cjs`, which reads its colors from `tokens/brand-tokens.css`.
 
 ---
 
