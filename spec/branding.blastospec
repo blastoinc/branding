@@ -4,15 +4,16 @@
   "name": "Blasto Inc Branding",
   "owner": "Blasto Inc",
   "repository": "blastoinc/branding",
-  "revision": 2,
-  "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens and slide deck theme specifications.",
+  "revision": 3,
+  "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens, shared UI primitives and slide deck theme specifications.",
   "sources": ["README.md", "BRAND_GUIDELINES.md"],
   "contents": {
     "contracts/": "app-switcher-v1.json defines the Cross-App Switcher catalog, layout, handoff rules, localized copy and entitlements response schema.",
     "logos/": "Speed-B square marks (light, dark, solid, transparent), horizontal lockups (Blasto and Blasto Inc), favicon.svg, favicon.ico, favicon-32x32.png, apple-touch-icon.png, PWA icons and og-image-{light,dark}.png.",
     "repo-icons/": "<repo>.svg and <repo>-512.png icons for all 18 repositories, plus repo-icons-sheet.png.",
     "social-previews/": "<repo>-social.png GitHub social preview banners (1280x640) for all 18 repositories, plus repo-banners-sheet.png.",
-    "tokens/": "brand-tokens.json and brand-tokens.css with light and dark theme tokens.",
+    "tokens/": "brand-tokens.json and brand-tokens.css 2.0.0: 06 Light (Iridescent Horizon) and 03 Dark (Dusk Atelier) surfaces, gradients, module accents, status colors, typography, radii, spacing and the theme_preference contract.",
+    "ui/": "Versioned shared primitives vendored by every module: blasto-ui.css (mirrored tokens, legacy aliases and components), blasto-ui.js (window.BlastoUI), theme-head-snippet.html (blocking <head> script that prevents a flash of the wrong theme) and version.json.",
     "templates/": "slide-palette-spec.md and deck-theme-tokens.json for presentations and brochures."
   },
   "repositories": {
@@ -24,6 +25,55 @@
     "Ops, Web & Brand": ["admin", "website", "branding"]
   },
   "palette": {
+    "light": {
+      "theme": "06-iridescent-horizon",
+      "bg": "#F8F7FC",
+      "surface": "#FFFFFF",
+      "ink": "#161529",
+      "muted": "#5B587A",
+      "line": "#E3E0F2",
+      "accent": "#7C3AED",
+      "accentVibrant": "#F44D18"
+    },
+    "dark": {
+      "theme": "03-dusk-atelier",
+      "bg": "#141318",
+      "surface": "#1E1D24",
+      "ink": "#F6F5FA",
+      "muted": "#A4A1B5",
+      "line": "#2E2C3A",
+      "accent": "#FF785A",
+      "accentVibrant": "#F44D18"
+    },
+    "modules": {
+      "core": {
+        "light": "#F97352",
+        "dark": "#FF785A"
+      },
+      "vibe": {
+        "light": "#38BDF8",
+        "dark": "#60A5FA"
+      },
+      "bots": {
+        "light": "#14B8A6",
+        "dark": "#34D399"
+      },
+      "pulse": {
+        "light": "#F59E0B",
+        "dark": "#FBBF24"
+      },
+      "admin": {
+        "light": "#8B5CF6",
+        "dark": "#C084FC"
+      },
+      "command-center": {
+        "light": "#EC4899",
+        "dark": "#F472B6"
+      }
+    }
+  },
+  "emberPalette": {
+    "scope": "Logos, repository icons, social previews, slide decks and brochures",
     "light": {
       "bg": "#f7f6f2",
       "surface": "#fffefa",
@@ -43,15 +93,52 @@
       "accentVibrant": "#f44d18"
     }
   },
+  "theme": {
+    "setting": "theme_preference",
+    "values": ["system", "light", "dark"],
+    "default": "system",
+    "resolution": "Employee choice, then operating system preference, then light",
+    "dom": "data-theme on <html>; system or omitted follows prefers-color-scheme",
+    "cache": "Cookie blasto_theme_preference on .blasto.dev, mirrored in localStorage blasto.theme_preference",
+    "sourceOfTruth": "Employee/user profile in Core"
+  },
+  "ui": {
+    "version": "2.0.0",
+    "global": "window.BlastoUI",
+    "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "initNavSheet", "openNavSheet", "closeNavSheet", "statusStrip", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
+    "components": [".blasto-topbar", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
+    "legacyAliases": ["--bg", "--card", "--surface", "--ink", "--muted", "--line", "--accent", "--good", "--bad", "--warn"]
+  },
   "typography": {
-    "display": "Space Grotesk Bold (700)",
-    "body": "Inter (400 to 600)",
-    "code": "System monospace, uppercase for section eyebrows"
+    "display": "Outfit Bold (700)",
+    "body": "Geist (400 to 700), Inter fallback",
+    "code": "Geist Mono, JetBrains Mono fallback",
+    "wordmarkAndDecks": "Space Grotesk Bold (700) with Inter body"
   },
   "invariants": [
     {
       "id": "palette",
-      "rule": "Use only the approved Blasto Inc palette. Never recolor the mark outside it.",
+      "rule": "Use palette for product UI and emberPalette for logos, repository icons, social previews and decks. Never recolor the mark outside emberPalette.",
+      "severity": "must"
+    },
+    {
+      "id": "theme-preference",
+      "rule": "Light mode is always 06 Iridescent Horizon and dark mode is always 03 Dusk Atelier. Resolve the theme from theme_preference and default to the operating system.",
+      "severity": "must"
+    },
+    {
+      "id": "token-mirror",
+      "rule": "ui/blasto-ui.css mirrors tokens/brand-tokens.css exactly. Change tokens/brand-tokens.css, tokens/brand-tokens.json and the mirror together, and bump ui/version.json.",
+      "severity": "must"
+    },
+    {
+      "id": "action-feedback",
+      "rule": "Every async button goes idle, busy, then success or error. Errors appear inline with Retry and never auto-dismiss.",
+      "severity": "must"
+    },
+    {
+      "id": "color-roles",
+      "rule": "Module accents identify the module only. They never encode status or replace the primary button fill, and status is never conveyed by color alone.",
       "severity": "must"
     },
     {

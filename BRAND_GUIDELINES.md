@@ -6,36 +6,91 @@ This document is the single source of truth for the Blasto Inc visual identity, 
 
 ## 1. Brand Palette
 
-### Light Theme (Primary Editorial Surface)
-| Token | Hex | Role |
-|---|---|---|
-| Warm Cream (`--blasto-bg`) | `#f7f6f2` | Primary page & slide background |
-| Warm Surface (`--blasto-surface`) | `#fffefa` | Elevated cards, tiles, inputs |
-| Charcoal Ink (`--blasto-ink`) | `#1f1e1d` | Primary headlines & body copy |
-| Warm Muted (`--blasto-muted`) | `#5b5c53` | Secondary copy, captions, metadata |
-| Hairline (`--blasto-line`) | `#d9d9cf` | Dividers & card borders |
-| Terracotta (`--blasto-accent`) | `#ad4828` | Links, editorial accents, gradient anchor |
-| Vibrant Ember (`--blasto-accent-vibrant`) | `#f44d18` | Primary brand mark, key CTAs, highlights |
+### Product UI: 06 Light (Iridescent Horizon) and 03 Dark (Dusk Atelier)
+Applies to Core, Vibe, Bots, Pulse, Admin, Command Center, the desktop and mobile apps, and `blasto.dev`.
 
-### Dark Theme (Developer / Control Plane Surface)
-| Token | Hex | Role |
-|---|---|---|
-| Charcoal (`--blasto-bg`) | `#1f1e1d` | Primary dark background |
-| Elevated Charcoal (`--blasto-surface`) | `#282725` | Cards, tiles, panels |
-| Warm Cream Ink (`--blasto-ink`) | `#f7f6f2` | Primary text on dark |
-| Muted Warm Gray (`--blasto-muted`) | `#a9a79d` | Secondary text & metadata |
-| Dark Hairline (`--blasto-line`) | `#3a3936` | Subtle borders & tile rims |
-| Warm Peach (`--blasto-accent`) | `#f29a75` | Primary accent & dark-mode mark |
-| Vibrant Ember (`--blasto-accent-vibrant`) | `#f44d18` | High-energy accent & gradient anchor |
+| Role | Token | 06 Light | 03 Dark | Use |
+|---|---|---|---|---|
+| Canvas | `--blasto-bg` | `#F8F7FC` | `#141318` | Page background |
+| Sunken | `--blasto-bg-sunken` | `#F0EEF9` | `#1B1A22` | Wells, code blocks, table headers |
+| Surface | `--blasto-surface` | `#FFFFFF` | `#1E1D24` | Cards, sheets |
+| Raised | `--blasto-surface-raised` | `#FFFFFF` | `#262530` | Dialogs, popovers, toasts |
+| Ink | `--blasto-ink` | `#161529` | `#F6F5FA` | Primary text |
+| Muted | `--blasto-muted` | `#5B587A` | `#A4A1B5` | Secondary text, metadata |
+| Hairline | `--blasto-line` | `#E3E0F2` | `#2E2C3A` | Dividers |
+| Strong line | `--blasto-line-strong` | `#CDC8E8` | `#3F3C50` | Input borders |
+| Accent | `--blasto-accent` | `#7C3AED` | `#FF785A` | Links, focus ring, solid primary fallback |
+| Primary fill | `--blasto-primary-fill` | `linear-gradient(135deg, #D33007 0%, #7D49F5 55%, #0676A8 100%)` | `linear-gradient(135deg, #FF785A, #FF946E)` | Primary buttons, labeled in `--blasto-on-accent` |
 
-See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readable tokens.
+`--blasto-gradient-brand` is decorative only. White text on it fails WCAG AA in light mode, so use `--blasto-primary-fill` for buttons.
+
+**Module accents** (set `data-module` on `<html>`). They identify the module in the top-bar pill, active navigation and icon badges. They never encode status or replace the primary button fill.
+
+| Module | `data-module` | 06 Light | 03 Dark |
+|---|---|---|---|
+| Core | `core` | `#F97352` | `#FF785A` |
+| Vibe | `vibe` | `#38BDF8` | `#60A5FA` |
+| Bots | `bots` | `#14B8A6` | `#34D399` |
+| Pulse | `pulse` | `#F59E0B` | `#FBBF24` |
+| Admin | `admin` | `#8B5CF6` | `#C084FC` |
+| Command Center | `command-center` | `#EC4899` | `#F472B6` |
+
+**Status colors** use `--blasto-<status>`, `-bg`, `-border` and `-text`. Always pair them with a text label.
+
+| Status | Examples | 06 Light text | 03 Dark text |
+|---|---|---|---|
+| `success` | Completed, Healthy, Saved | `#0B7D72` | `#34D399` |
+| `warning` | Paused, Unsaved changes | `#BE480A` | `#FBBF24` |
+| `danger` | Failed, Revoked | `#D11B43` | `#FB7185` |
+| `info` | Rolling out, Checking | `#0676A8` | `#60A5FA` |
+| `queued` | Scheduled, Draft | `#7A44F5` | `#C084FC` |
+| `neutral` | Idle, Disabled | `#5B587A` | `#C9C6D8` |
+
+### Theme Preference
+- `theme_preference` is `system` (default), `light` or `dark`. The employee profile in Core is the source of truth.
+- Resolution order: employee choice, then operating system preference, then light.
+- `<html data-theme="light">` always renders 06 and `data-theme="dark"` always renders 03. `data-theme="system"`, or no attribute, follows the operating system.
+- Web apps cache the choice in the `blasto_theme_preference` cookie on `.blasto.dev` and in `localStorage` as `blasto.theme_preference`. Put `ui/theme-head-snippet.html` first in `<head>`.
+- The `.theme-dark` class is no longer supported. Use `data-theme="dark"`.
+
+See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readable tokens, and `ui/` for the shared components.
+
+### Ember Palette (Logos, Repository Icons, Social Previews & Decks)
+These assets keep the warm ember palette. Do not use it for product UI.
+
+#### Ember Light
+| Color | Hex | Role |
+|---|---|---|
+| Warm Cream | `#f7f6f2` | Primary page & slide background |
+| Warm Surface | `#fffefa` | Elevated cards, tiles, inputs |
+| Charcoal Ink | `#1f1e1d` | Primary headlines & body copy |
+| Warm Muted | `#5b5c53` | Secondary copy, captions, metadata |
+| Hairline | `#d9d9cf` | Dividers & card borders |
+| Terracotta | `#ad4828` | Links, editorial accents, gradient anchor |
+| Vibrant Ember | `#f44d18` | Primary brand mark, key CTAs, highlights |
+
+#### Ember Dark
+| Color | Hex | Role |
+|---|---|---|
+| Charcoal | `#1f1e1d` | Primary dark background |
+| Elevated Charcoal | `#282725` | Cards, tiles, panels |
+| Warm Cream Ink | `#f7f6f2` | Primary text on dark |
+| Muted Warm Gray | `#a9a79d` | Secondary text & metadata |
+| Dark Hairline | `#3a3936` | Subtle borders & tile rims |
+| Warm Peach | `#f29a75` | Primary accent & dark-mode mark |
+| Vibrant Ember | `#f44d18` | High-energy accent & gradient anchor |
+
+See `templates/deck-theme-tokens.json` for the machine-readable deck values.
 
 ---
 
 ## 2. Typography
-- **Wordmark & Display Headlines:** **Space Grotesk Bold** (`700`), with tight optical tracking (`-0.04em` to `-0.055em`). All lockup SVGs ship with outlined vector paths so they render identically without requiring web fonts.
-- **UI & Body Copy:** **Inter** (`400` to `600`).
-- **Eyebrows, Tags & Code:** System monospace, uppercase for section eyebrows (`0.08em` tracking).
+- **UI Display & Page Titles:** **Outfit** (`700`, `-0.025em` tracking).
+- **UI & Body Copy:** **Geist** (`400` to `700`), falling back to Inter and the system sans.
+- **IDs, Versions & Code:** **Geist Mono**, falling back to JetBrains Mono. Eyebrows are 11 px uppercase Geist (`0.08em` tracking).
+- **Wordmark:** **Space Grotesk Bold** (`700`), with tight optical tracking (`-0.04em` to `-0.055em`). All lockup SVGs ship with outlined vector paths so they render identically without requiring web fonts.
+- **Decks & Brochures:** Space Grotesk Bold titles with Inter body, per `templates/slide-palette-spec.md`.
+- Both themes share the same type, radii and spacing, so switching theme never shifts layout.
 
 ---
 
@@ -53,7 +108,7 @@ See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readabl
 ### Logo Don'ts
 - Do **not** stretch, skew, rotate, or re-draw the Speed-B geometry.
 - Do **not** place the dark-ink light lockup on dark surfaces, or the cream-ink dark lockup on light surfaces.
-- Do **not** recolor the mark outside the approved Blasto Inc palette.
+- Do **not** recolor the mark outside the ember palette.
 - Do **not** add drop shadows, outer glows, or busy photography directly behind the transparent lockup.
 
 ---
