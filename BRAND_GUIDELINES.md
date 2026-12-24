@@ -34,7 +34,7 @@ See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readabl
 
 ## 2. Typography
 - **Wordmark & Display Headlines:** **Space Grotesk Bold** (`700`), with tight optical tracking (`-0.04em` to `-0.055em`). All lockup SVGs ship with outlined vector paths so they render identically without requiring web fonts.
-- **UI & Body Copy:** **Inter** (`400`–`600`).
+- **UI & Body Copy:** **Inter** (`400` to `600`).
 - **Eyebrows, Tags & Code:** System monospace, uppercase for section eyebrows (`0.08em` tracking).
 
 ---
@@ -64,6 +64,7 @@ See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readabl
   - Web / API / Platform repos use the clean base glyph with no corner badge.
   - Desktop repos (`*-desktop`) carry a minimalist **monitor** badge in the bottom-right corner.
   - Mobile repos (`*-mobile`) carry a minimalist **smartphone** badge in the bottom-right corner.
+- **Cross-App Switcher** uses the same 20 px base icons without platform badges and untranslated app names on every platform. Show only entitled apps in the order defined by [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json). With one or fewer apps, show only the static current app icon and name.
 - **GitHub Social Previews (`social-previews/`):** Standardized `1280×640` (2:1) dark editorial cards featuring the repo icon, `blastoinc/<repo>` title, concise subtitle, and subtle dot-grid texture.
 
 ---

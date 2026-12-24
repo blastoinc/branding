@@ -4,10 +4,11 @@
   "name": "Blasto Inc Branding",
   "owner": "Blasto Inc",
   "repository": "blastoinc/branding",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens and slide deck theme specifications.",
   "sources": ["README.md", "BRAND_GUIDELINES.md"],
   "contents": {
+    "contracts/": "app-switcher-v1.json defines the Cross-App Switcher catalog, layout, handoff rules, localized copy and entitlements response schema.",
     "logos/": "Speed-B square marks (light, dark, solid, transparent), horizontal lockups (Blasto and Blasto Inc), favicon.svg, favicon.ico, favicon-32x32.png, apple-touch-icon.png, PWA icons and og-image-{light,dark}.png.",
     "repo-icons/": "<repo>.svg and <repo>-512.png icons for all 18 repositories, plus repo-icons-sheet.png.",
     "social-previews/": "<repo>-social.png GitHub social preview banners (1280x640) for all 18 repositories, plus repo-banners-sheet.png.",
@@ -71,6 +72,11 @@
     {
       "id": "repository-icons",
       "rule": "All 18 repositories share the 512x512 rounded-square tile (rx=112) with the Speed-B signature at the top left. Desktop repositories carry a monitor badge and mobile repositories a smartphone badge in the bottom-right corner. Web, API and platform repositories carry no badge.",
+      "severity": "must"
+    },
+    {
+      "id": "app-switcher",
+      "rule": "Show only entitled apps in the order defined by contracts/app-switcher-v1.json. Use the canonical names and base icons across platforms.",
       "severity": "must"
     },
     {

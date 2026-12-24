@@ -21,6 +21,7 @@ Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Gr
 
 | Directory / File | Contents |
 |---|---|
+| [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json) | Cross-App Switcher v1 app catalog, layout, handoff rules, EN/ES copy and entitlements response schema |
 | `BRAND_GUIDELINES.md` | Official color palette, typography, logo clearspace/don'ts, platform badge rules, and EN/ES `usted` voice standards |
 | `tokens/` | `brand-tokens.json` and `brand-tokens.css` (light & dark theme CSS custom properties and JSON tokens) |
 | `logos/` | Speed-B square marks (light, dark, solid, transparent), horizontal lockups (`Blasto` & `Blasto Inc`), `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, PWA icons, and `og-image-{light,dark}.png` |
