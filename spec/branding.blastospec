@@ -4,23 +4,52 @@
   "name": "Blasto Inc Branding",
   "owner": "Blasto Inc",
   "repository": "blastoinc/branding",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens and slide deck theme specifications.",
-  "sources": ["README.md", "BRAND_GUIDELINES.md"],
+  "sources": [
+    "README.md",
+    "BRAND_GUIDELINES.md"
+  ],
   "contents": {
     "logos/": "Speed-B square marks (light, dark, solid, transparent), horizontal lockups (Blasto and Blasto Inc), favicon.svg, favicon.ico, favicon-32x32.png, apple-touch-icon.png, PWA icons and og-image-{light,dark}.png.",
     "repo-icons/": "<repo>.svg and <repo>-512.png icons for all 18 repositories, plus repo-icons-sheet.png.",
-    "social-previews/": "<repo>-social.png GitHub social preview banners (1280x640) for all 18 repositories, plus repo-banners-sheet.png.",
+    "social-previews/": "GitHub social preview banners at 1280x640, plus repo-banners-sheet.png. Most files are named <repo>-social.png. bots-mobile and vibe-mobile currently ship as bots-app-social.png and vibe-app-social.png.",
     "tokens/": "brand-tokens.json and brand-tokens.css with light and dark theme tokens.",
-    "templates/": "slide-palette-spec.md and deck-theme-tokens.json for presentations and brochures."
+    "templates/": "slide-palette-spec.md and deck-theme-tokens.json for presentations and brochures.",
+    "spec/": "BlastoSpec files for the catalog and each major module, plus operation specs for core brand rules.",
+    "scripts/": "blastospec_coverage.py and blastospec_review.py for coverage, require-spec, cross-repo and daily review."
   },
   "repositories": {
-    "Platform & Core": ["blasto", "core", "node-desktop"],
-    "Blasto Bots": ["bots", "bots-mobile", "bots-desktop"],
-    "Blasto Vibe": ["vibe", "vibe-mobile", "vibe-desktop"],
-    "Blasto Pulse": ["pulse", "pulse-mobile", "pulse-desktop"],
-    "Command Center": ["command-center", "command-center-desktop", "command-center-mobile"],
-    "Ops, Web & Brand": ["admin", "website", "branding"]
+    "Platform & Core": [
+      "blasto",
+      "core",
+      "node-desktop"
+    ],
+    "Blasto Bots": [
+      "bots",
+      "bots-mobile",
+      "bots-desktop"
+    ],
+    "Blasto Vibe": [
+      "vibe",
+      "vibe-mobile",
+      "vibe-desktop"
+    ],
+    "Blasto Pulse": [
+      "pulse",
+      "pulse-mobile",
+      "pulse-desktop"
+    ],
+    "Command Center": [
+      "command-center",
+      "command-center-desktop",
+      "command-center-mobile"
+    ],
+    "Ops, Web & Brand": [
+      "admin",
+      "website",
+      "branding"
+    ]
   },
   "palette": {
     "light": {
@@ -93,5 +122,20 @@
       "rule": "Write crisp, direct, engineering-forward and exception-first copy. Avoid hype and filler.",
       "severity": "must"
     }
-  ]
+  ],
+  "modules": {
+    "spec/branding.blastospec": "Catalog of this repository, the 18 covered repositories, palette, typography and brand invariants.",
+    "spec/logos.blastospec": "Speed-B marks, lockups, favicons, PWA icons and Open Graph cards in logos/.",
+    "spec/repo-icons.blastospec": "512x512 repository icons and platform badges in repo-icons/.",
+    "spec/social-previews.blastospec": "1280x640 GitHub social preview banners in social-previews/.",
+    "spec/tokens.blastospec": "Machine-readable light and dark design tokens in tokens/.",
+    "spec/templates.blastospec": "Slide deck and brochure theme files in templates/.",
+    "spec/voice.blastospec": "Voice, Spanish usted register and official naming rules.",
+    "spec/enforcement.blastospec": "BlastoSpec coverage checks, scripts and blastospec.enforcement.json.",
+    "spec/lockup-theme.blastospec": "Operation: choose the light or dark lockup for a background.",
+    "spec/icon-badge.blastospec": "Operation: choose the repository icon corner badge.",
+    "spec/logo-min-size.blastospec": "Operation: minimum render height for marks and lockups.",
+    "spec/logo-clearspace.blastospec": "Operation: minimum clearspace from mark height.",
+    "spec/spanish-register.blastospec": "Operation: require formal usted for Spanish copy."
+  }
 }

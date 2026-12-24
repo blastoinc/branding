@@ -1,0 +1,112 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "branding-voice",
+  "repo": "blastoinc/branding",
+  "revision": 1,
+  "purpose": "Record Blasto Inc voice, Spanish usted register and official product naming for assets, metadata and copy.",
+  "runtime": [
+    "brand copy in BRAND_GUIDELINES.md, README.md and templates/"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Add new files or fields. Keep published paths and names.",
+      "Raise revision when a rule in this file changes."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "tone",
+      "rule": "Write crisp, direct, engineering-forward and exception-first copy. Avoid hype and filler.",
+      "severity": "must"
+    },
+    {
+      "id": "spanish-usted",
+      "rule": "Always use formal usted in Spanish marketing, UI, decks, brochures and web copy, including /es/ paths.",
+      "severity": "must"
+    },
+    {
+      "id": "official-names",
+      "rule": "Use only official names: Blasto, Core, Node, Bots, Vibe, Pulse, Command Center and Admin, plus Blasto Inc.",
+      "severity": "must"
+    },
+    {
+      "id": "no-legacy-ids",
+      "rule": "Never include personal developer handles, legacy internal codenames or pre-brand identifiers in any asset, file name, metadata or copy.",
+      "severity": "must"
+    },
+    {
+      "id": "docs-together",
+      "rule": "When a brand rule, token or folder changes, update the spec, BRAND_GUIDELINES.md and README.md together.",
+      "severity": "must"
+    }
+  ],
+  "provides": [
+    {
+      "id": "branding.voice",
+      "api_version": "v1",
+      "capabilities": [
+        "voice.read",
+        "naming.read"
+      ],
+      "envelope": {
+        "success_fields": [
+          "content_type",
+          "bytes"
+        ],
+        "error_fields": [
+          "error"
+        ],
+        "content_type": "text/markdown"
+      },
+      "compatibility": {
+        "additive_only": true,
+        "defaults_for_missing_fields": true,
+        "min_supported_version": "v1"
+      },
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/BRAND_GUIDELINES.md",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "text/markdown"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "Official palette, type, logo, icon, banner, voice and naming rules."
+        },
+        {
+          "method": "GET",
+          "path": "/README.md",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "text/markdown"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "Repository overview, covered repositories and usage for web and GitHub social previews."
+        }
+      ]
+    }
+  ],
+  "consumes": [],
+  "architecture": {
+    "boundaries": [
+      "Voice and naming apply to every asset, file name, metadata field and piece of copy in this repository."
+    ]
+  }
+}

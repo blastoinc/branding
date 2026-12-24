@@ -1,0 +1,122 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "branding-templates",
+  "repo": "blastoinc/branding",
+  "revision": 1,
+  "purpose": "Publish slide deck and brochure theme tokens and the palette specification for presentations.",
+  "runtime": [
+    "static files in templates/"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Add new files or fields. Keep published paths and names.",
+      "Raise revision when a rule in this file changes."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "widescreen",
+      "rule": "Decks use 16:9 at 13.333 in by 7.5 in, with 0.65 in side margins and 0.55 in top and bottom margins.",
+      "severity": "must"
+    },
+    {
+      "id": "theme-rhythm",
+      "rule": "Editorial light slides are the default. Dark slides are for covers, section dividers and architecture or demo highlights.",
+      "severity": "must"
+    },
+    {
+      "id": "deck-lockup",
+      "rule": "Use logos/blasto-lockup-light.svg on light slides and logos/blasto-lockup-dark.svg on dark slides.",
+      "severity": "must"
+    },
+    {
+      "id": "product-icons",
+      "rule": "Pair product slides for Core, Bots, Vibe, Pulse, Node and Command Center with the matching square icon from repo-icons/.",
+      "severity": "must"
+    },
+    {
+      "id": "bilingual-decks",
+      "rule": "Keep English and formal Spanish usted parity on decks and brochures.",
+      "severity": "must"
+    },
+    {
+      "id": "node-included",
+      "rule": "Keep Blasto Node positioned as included with Core, never as a separate paid tier.",
+      "severity": "must"
+    },
+    {
+      "id": "command-center-included",
+      "rule": "Command Center ships with every package and adapts to the customer's owned modules.",
+      "severity": "must"
+    }
+  ],
+  "provides": [
+    {
+      "id": "branding.templates",
+      "api_version": "v1",
+      "capabilities": [
+        "templates.read",
+        "decks.theme"
+      ],
+      "envelope": {
+        "success_fields": [
+          "content_type",
+          "bytes"
+        ],
+        "error_fields": [
+          "error"
+        ],
+        "content_type": "application/json"
+      },
+      "compatibility": {
+        "additive_only": true,
+        "defaults_for_missing_fields": true,
+        "min_supported_version": "v1"
+      },
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/templates/deck-theme-tokens.json",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "application/json"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "Presentation theme: 16:9, palette, type scale in points, margins, card radius and logo placement."
+        },
+        {
+          "method": "GET",
+          "path": "/templates/slide-palette-spec.md",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "text/markdown"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "Slide deck and brochure palette, type, logo and bilingual voice rules."
+        }
+      ]
+    }
+  ],
+  "consumes": [],
+  "architecture": {
+    "boundaries": [
+      "templates/ governs presentation decks and product brochures."
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "operation": "branding.icon.badge.v1",
+  "revision": 1,
+  "purpose": "Choose the repository icon corner badge from the platform kind.",
+  "inputs": {
+    "platform": {
+      "min": 0,
+      "max": 2,
+      "unit": "platform"
+    }
+  },
+  "output": {
+    "min": 0,
+    "max": 2,
+    "unit": "badge"
+  },
+  "examples": [
+    {
+      "id": "web",
+      "rule": "A web, API or platform repository has no corner badge.",
+      "inputs": {
+        "platform": 0
+      },
+      "expected": 0
+    },
+    {
+      "id": "desktop",
+      "rule": "A desktop repository carries the monitor badge.",
+      "inputs": {
+        "platform": 1
+      },
+      "expected": 1
+    },
+    {
+      "id": "mobile",
+      "rule": "A mobile repository carries the smartphone badge.",
+      "inputs": {
+        "platform": 2
+      },
+      "expected": 2
+    }
+  ]
+}

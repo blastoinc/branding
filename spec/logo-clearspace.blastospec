@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "operation": "branding.logo.clearspace.v1",
+  "revision": 1,
+  "purpose": "Give minimum clearspace as half the Speed-B mark height.",
+  "inputs": {
+    "height": {
+      "min": 16,
+      "max": 4096,
+      "unit": "pixels"
+    }
+  },
+  "output": {
+    "min": 8,
+    "max": 2048,
+    "unit": "pixels"
+  },
+  "examples": [
+    {
+      "id": "min-mark",
+      "rule": "A 16 px mark needs 8 px clearspace on all four sides.",
+      "inputs": {
+        "height": 16
+      },
+      "expected": 8
+    },
+    {
+      "id": "tile",
+      "rule": "A 512 px mark needs 256 px clearspace on all four sides.",
+      "inputs": {
+        "height": 512
+      },
+      "expected": 256
+    },
+    {
+      "id": "lockup-min",
+      "rule": "A Speed-B mark 24 px high needs 12 px clearspace on all four sides.",
+      "inputs": {
+        "height": 24
+      },
+      "expected": 12
+    }
+  ]
+}

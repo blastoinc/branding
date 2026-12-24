@@ -1,0 +1,378 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "branding-previews",
+  "repo": "blastoinc/branding",
+  "revision": 1,
+  "purpose": "Publish 1280x640 GitHub social preview banners for the 18 blastoinc repositories.",
+  "runtime": [
+    "static files in social-previews/"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Add new files or fields. Keep published paths and names.",
+      "Raise revision when a rule in this file changes."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "size",
+      "rule": "Each social preview is exactly 1280x640, a 2:1 card.",
+      "severity": "must"
+    },
+    {
+      "id": "dark-card",
+      "rule": "Social previews are dark cards with the repository icon, the blastoinc/<repo> title, a concise subtitle and a subtle dot-grid texture.",
+      "severity": "must"
+    },
+    {
+      "id": "github-upload",
+      "rule": "Upload the matching PNG in each repository Settings, General, Social preview.",
+      "severity": "must"
+    },
+    {
+      "id": "mobile-filenames",
+      "rule": "bots-mobile and vibe-mobile banners currently use bots-app-social.png and vibe-app-social.png. Other repositories use <repo>-social.png.",
+      "severity": "must"
+    }
+  ],
+  "provides": [
+    {
+      "id": "branding.previews",
+      "api_version": "v1",
+      "capabilities": [
+        "previews.read"
+      ],
+      "envelope": {
+        "success_fields": [
+          "content_type",
+          "bytes"
+        ],
+        "error_fields": [
+          "error"
+        ],
+        "content_type": "image/png"
+      },
+      "compatibility": {
+        "additive_only": true,
+        "defaults_for_missing_fields": true,
+        "min_supported_version": "v1"
+      },
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/social-previews/admin-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/blasto-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/bots-app-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark card for bots-mobile. Filename still uses the earlier bots-app name."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/bots-desktop-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/bots-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/branding-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/command-center-desktop-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/command-center-mobile-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/command-center-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/core-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/node-desktop-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/pulse-desktop-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/pulse-mobile-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/pulse-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/repo-banners-sheet.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "Overview sheet of the GitHub social preview banners at 2400x2860."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/vibe-app-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark card for vibe-mobile. Filename still uses the earlier vibe-app name."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/vibe-desktop-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/vibe-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        },
+        {
+          "method": "GET",
+          "path": "/social-previews/website-social.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "1280x640 dark editorial card with repo icon, blastoinc/<repo> title, subtitle and dot-grid texture."
+        }
+      ]
+    }
+  ],
+  "consumes": [],
+  "architecture": {
+    "boundaries": [
+      "social-previews/ is the only source for GitHub social preview banners."
+    ]
+  }
+}

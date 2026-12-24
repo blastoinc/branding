@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "operation": "branding.logo.min-size.v1",
+  "revision": 1,
+  "purpose": "Give the minimum render height for a mark or a lockup.",
+  "inputs": {
+    "kind": {
+      "min": 0,
+      "max": 1,
+      "unit": "kind"
+    }
+  },
+  "output": {
+    "min": 16,
+    "max": 24,
+    "unit": "pixels"
+  },
+  "examples": [
+    {
+      "id": "mark",
+      "rule": "Never render the standalone Speed-B mark below 16 px height.",
+      "inputs": {
+        "kind": 0
+      },
+      "expected": 16
+    },
+    {
+      "id": "lockup",
+      "rule": "Never render a horizontal lockup below 24 px height.",
+      "inputs": {
+        "kind": 1
+      },
+      "expected": 24
+    }
+  ]
+}

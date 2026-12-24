@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "operation": "branding.voice.spanish.v1",
+  "revision": 1,
+  "purpose": "Require formal usted when the copy locale is Spanish.",
+  "inputs": {
+    "locale": {
+      "min": 0,
+      "max": 1,
+      "unit": "locale"
+    }
+  },
+  "output": {
+    "min": 0,
+    "max": 1,
+    "unit": "usted"
+  },
+  "examples": [
+    {
+      "id": "english",
+      "rule": "English copy does not use the Spanish usted register.",
+      "inputs": {
+        "locale": 0
+      },
+      "expected": 0
+    },
+    {
+      "id": "spanish",
+      "rule": "Spanish copy always uses formal usted.",
+      "inputs": {
+        "locale": 1
+      },
+      "expected": 1
+    }
+  ]
+}

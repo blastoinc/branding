@@ -1,0 +1,145 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "branding-enforcement",
+  "repo": "blastoinc/branding",
+  "revision": 1,
+  "purpose": "Run BlastoSpec coverage checks for this repository and keep enforcement settings in blastospec.enforcement.json.",
+  "runtime": [
+    "python3 scripts/blastospec_coverage.py",
+    "GitHub Actions workflow blastospec-coverage"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Add new files or fields. Keep published paths and names.",
+      "Raise revision when a rule in this file changes."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "settings-file",
+      "rule": "blastospec.enforcement.json sets coverage_check, require_spec, cross_repo, scheduled_review and pr_reminder to off, warn or required.",
+      "severity": "must"
+    },
+    {
+      "id": "default-warn",
+      "rule": "Each check defaults to warn: findings print and the check still passes. required fails on a gap.",
+      "severity": "must"
+    },
+    {
+      "id": "require-spec",
+      "rule": "CLAUDE.md and AGENTS.md must point at the repository BlastoSpec.",
+      "severity": "must"
+    },
+    {
+      "id": "pr-reminder",
+      "rule": "The pull request template asks whether the BlastoSpec was updated.",
+      "severity": "must"
+    },
+    {
+      "id": "review-never-merges",
+      "rule": "The daily review may open a pull request with docs/blastospec-drift.md. It never merges.",
+      "severity": "must"
+    }
+  ],
+  "provides": [
+    {
+      "id": "branding.enforcement",
+      "api_version": "v1",
+      "capabilities": [
+        "coverage.check",
+        "review.report"
+      ],
+      "envelope": {
+        "success_fields": [
+          "content_type",
+          "bytes"
+        ],
+        "error_fields": [
+          "error"
+        ],
+        "content_type": "application/json"
+      },
+      "compatibility": {
+        "additive_only": true,
+        "defaults_for_missing_fields": true,
+        "min_supported_version": "v1"
+      },
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/blastospec.enforcement.json",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "application/json"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "Committed enforcement levels for the five BlastoSpec checks."
+        },
+        {
+          "method": "GET",
+          "path": "/scripts/blastospec_coverage.py",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "text/x-python"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "Coverage, require-spec, cross-repo, scheduled review and PR reminder checks."
+        },
+        {
+          "method": "GET",
+          "path": "/scripts/blastospec_review.py",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "text/x-python"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "Daily review that reports drift and never merges."
+        },
+        {
+          "method": "GET",
+          "path": "/docs/blastospec-enforcement.md",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "text/markdown"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "How the checks, settings file and repository variables work."
+        }
+      ]
+    }
+  ],
+  "consumes": [],
+  "architecture": {
+    "boundaries": [
+      "scripts/ checks specs. It does not generate brand assets."
+    ]
+  }
+}

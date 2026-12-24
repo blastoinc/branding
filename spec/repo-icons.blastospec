@@ -1,0 +1,679 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "branding-icons",
+  "repo": "blastoinc/branding",
+  "revision": 1,
+  "purpose": "Publish one 512x512 icon for each of the 18 blastoinc repositories, with desktop and mobile badges.",
+  "runtime": [
+    "static files in repo-icons/"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Add new files or fields. Keep published paths and names.",
+      "Raise revision when a rule in this file changes."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "tile",
+      "rule": "Every repository icon is a 512x512 rounded-square tile with rx=112 and the Speed-B signature at the top left.",
+      "severity": "must"
+    },
+    {
+      "id": "desktop-badge",
+      "rule": "Desktop repositories carry a monitor badge in the bottom-right corner.",
+      "severity": "must"
+    },
+    {
+      "id": "mobile-badge",
+      "rule": "Mobile repositories carry a smartphone badge in the bottom-right corner.",
+      "severity": "must"
+    },
+    {
+      "id": "no-badge",
+      "rule": "Web, API and platform repositories carry no corner badge.",
+      "severity": "must"
+    },
+    {
+      "id": "pair",
+      "rule": "Each of the 18 repositories ships <repo>.svg and <repo>-512.png.",
+      "severity": "must"
+    },
+    {
+      "id": "mobile-names",
+      "rule": "Mobile repository icons use the -mobile suffix, matching bots-mobile and vibe-mobile.",
+      "severity": "must"
+    }
+  ],
+  "provides": [
+    {
+      "id": "branding.icons",
+      "api_version": "v1",
+      "capabilities": [
+        "icons.read",
+        "badges.desktop",
+        "badges.mobile"
+      ],
+      "envelope": {
+        "success_fields": [
+          "content_type",
+          "bytes"
+        ],
+        "error_fields": [
+          "error"
+        ],
+        "content_type": "image/svg+xml"
+      },
+      "compatibility": {
+        "additive_only": true,
+        "defaults_for_missing_fields": true,
+        "min_supported_version": "v1"
+      },
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/repo-icons/blasto.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for blasto, Speed-B signature top left, no corner badge."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/blasto-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the blasto repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/core.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for core, Speed-B signature top left, no corner badge."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/core-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the core repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/node-desktop.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for node-desktop, Speed-B signature top left, monitor badge in the bottom-right corner."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/node-desktop-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the node-desktop repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/bots.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for bots, Speed-B signature top left, no corner badge."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/bots-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the bots repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/bots-mobile.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for bots-mobile, Speed-B signature top left, smartphone badge in the bottom-right corner."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/bots-mobile-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the bots-mobile repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/bots-desktop.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for bots-desktop, Speed-B signature top left, monitor badge in the bottom-right corner."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/bots-desktop-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the bots-desktop repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/vibe.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for vibe, Speed-B signature top left, no corner badge."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/vibe-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the vibe repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/vibe-mobile.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for vibe-mobile, Speed-B signature top left, smartphone badge in the bottom-right corner."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/vibe-mobile-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the vibe-mobile repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/vibe-desktop.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for vibe-desktop, Speed-B signature top left, monitor badge in the bottom-right corner."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/vibe-desktop-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the vibe-desktop repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/pulse.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for pulse, Speed-B signature top left, no corner badge."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/pulse-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the pulse repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/pulse-mobile.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for pulse-mobile, Speed-B signature top left, smartphone badge in the bottom-right corner."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/pulse-mobile-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the pulse-mobile repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/pulse-desktop.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for pulse-desktop, Speed-B signature top left, monitor badge in the bottom-right corner."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/pulse-desktop-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the pulse-desktop repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/command-center.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for command-center, Speed-B signature top left, no corner badge."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/command-center-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the command-center repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/command-center-desktop.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for command-center-desktop, Speed-B signature top left, monitor badge in the bottom-right corner."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/command-center-desktop-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the command-center-desktop repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/command-center-mobile.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for command-center-mobile, Speed-B signature top left, smartphone badge in the bottom-right corner."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/command-center-mobile-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the command-center-mobile repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/admin.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for admin, Speed-B signature top left, no corner badge."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/admin-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the admin repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/website.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for website, Speed-B signature top left, no corner badge."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/website-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the website repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/branding.svg",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/svg+xml"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 rounded-square tile rx=112 for branding, Speed-B signature top left, no corner badge."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/branding-512.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "512x512 PNG of the branding repository icon."
+        },
+        {
+          "method": "GET",
+          "path": "/repo-icons/repo-icons-sheet.png",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "image/png"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "Overview sheet of all 18 repository icons at 2400x1740."
+        }
+      ]
+    }
+  ],
+  "consumes": [],
+  "architecture": {
+    "boundaries": [
+      "repo-icons/ is the only source for repository icons.",
+      "Covered repositories: blasto, core, node-desktop, bots, bots-mobile, bots-desktop, vibe, vibe-mobile, vibe-desktop, pulse, pulse-mobile, pulse-desktop, command-center, command-center-desktop, command-center-mobile, admin, website, branding."
+    ]
+  }
+}

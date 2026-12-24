@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "operation": "branding.lockup.theme.v1",
+  "revision": 1,
+  "purpose": "Choose the light or dark lockup from the background theme.",
+  "inputs": {
+    "theme": {
+      "min": 0,
+      "max": 1,
+      "unit": "theme"
+    }
+  },
+  "output": {
+    "min": 0,
+    "max": 1,
+    "unit": "lockup"
+  },
+  "examples": [
+    {
+      "id": "light",
+      "rule": "A light background uses the light lockup.",
+      "inputs": {
+        "theme": 0
+      },
+      "expected": 0
+    },
+    {
+      "id": "dark",
+      "rule": "A dark background uses the dark lockup.",
+      "inputs": {
+        "theme": 1
+      },
+      "expected": 1
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "branding-tokens",
+  "repo": "blastoinc/branding",
+  "revision": 1,
+  "purpose": "Publish machine-readable Blasto Inc light and dark design tokens as JSON and CSS custom properties.",
+  "runtime": [
+    "static files in tokens/"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Add new files or fields. Keep published paths and names.",
+      "Raise revision when a rule in this file changes."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "light-default",
+      "rule": "Light theme is the default in :root. Dark tokens apply under data-theme=dark, .theme-dark, or prefers-color-scheme dark unless data-theme=light.",
+      "severity": "must"
+    },
+    {
+      "id": "palette-lock",
+      "rule": "Use only the approved palette. Light bg #f7f6f2, surface #fffefa, ink #1f1e1d, muted #5b5c53, line #d9d9cf, accent #ad4828, accentVibrant #f44d18, accentSoft #fff1e6.",
+      "severity": "must"
+    },
+    {
+      "id": "dark-palette",
+      "rule": "Dark bg #1f1e1d, surface #282725, ink #f7f6f2, muted #a9a79d, line #3a3936, accent #f29a75, accentVibrant #f44d18, accentSoft #2e2521.",
+      "severity": "must"
+    },
+    {
+      "id": "css-json-parity",
+      "rule": "brand-tokens.css and brand-tokens.json describe the same colors, type, radii and spacing.",
+      "severity": "must"
+    },
+    {
+      "id": "website-import",
+      "rule": "Website consumers import tokens/brand-tokens.css for light and dark theme variables.",
+      "severity": "must"
+    }
+  ],
+  "provides": [
+    {
+      "id": "branding.tokens",
+      "api_version": "v1",
+      "capabilities": [
+        "tokens.read",
+        "tokens.css",
+        "tokens.json"
+      ],
+      "envelope": {
+        "success_fields": [
+          "content_type",
+          "bytes"
+        ],
+        "error_fields": [
+          "error"
+        ],
+        "content_type": "application/json"
+      },
+      "compatibility": {
+        "additive_only": true,
+        "defaults_for_missing_fields": true,
+        "min_supported_version": "v1"
+      },
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/tokens/brand-tokens.json",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "application/json"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "JSON tokens, version 1.0.0, schema brand-tokens.v1. Includes gradients, type, radii and spacing."
+        },
+        {
+          "method": "GET",
+          "path": "/tokens/brand-tokens.css",
+          "auth": "none",
+          "response_fields": {
+            "content_type": {
+              "type": "string",
+              "description": "text/css"
+            },
+            "bytes": {
+              "type": "binary",
+              "description": "Raw file contents"
+            }
+          },
+          "notes": "CSS custom properties for light default, data-theme dark, .theme-dark and prefers-color-scheme."
+        }
+      ]
+    }
+  ],
+  "consumes": [],
+  "architecture": {
+    "boundaries": [
+      "tokens/ is the machine-readable source for palette, type, radii and spacing."
+    ]
+  }
+}
