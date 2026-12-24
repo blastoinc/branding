@@ -1,0 +1,400 @@
+{
+  "name": "app-switcher",
+  "version": "1",
+  "canonical_order": ["command-center", "core", "vibe", "pulse", "bots", "admin"],
+  "apps": [
+    {
+      "id": "command-center",
+      "display_name": {
+        "en": "Command Center",
+        "es": "Command Center"
+      },
+      "icon_key": "command-center",
+      "icons": {
+        "svg": "repo-icons/command-center.svg",
+        "png": "repo-icons/command-center-512.png"
+      },
+      "uri_scheme": "blasto-command-center://",
+      "operator_only": false,
+      "repos": {
+        "web": "blastoinc/command-center",
+        "desktop": "blastoinc/command-center-desktop",
+        "mobile": "blastoinc/command-center-mobile"
+      }
+    },
+    {
+      "id": "core",
+      "display_name": {
+        "en": "Blasto Core",
+        "es": "Blasto Core"
+      },
+      "icon_key": "core",
+      "icons": {
+        "svg": "repo-icons/core.svg",
+        "png": "repo-icons/core-512.png"
+      },
+      "uri_scheme": null,
+      "operator_only": false,
+      "repos": {
+        "web": "blastoinc/core",
+        "desktop": null,
+        "mobile": null
+      }
+    },
+    {
+      "id": "vibe",
+      "display_name": {
+        "en": "Blasto Vibe",
+        "es": "Blasto Vibe"
+      },
+      "icon_key": "vibe",
+      "icons": {
+        "svg": "repo-icons/vibe.svg",
+        "png": "repo-icons/vibe-512.png"
+      },
+      "uri_scheme": "blasto-vibe://",
+      "operator_only": false,
+      "repos": {
+        "web": "blastoinc/vibe",
+        "desktop": "blastoinc/vibe-desktop",
+        "mobile": "blastoinc/vibe-mobile"
+      }
+    },
+    {
+      "id": "pulse",
+      "display_name": {
+        "en": "Blasto Pulse",
+        "es": "Blasto Pulse"
+      },
+      "icon_key": "pulse",
+      "icons": {
+        "svg": "repo-icons/pulse.svg",
+        "png": "repo-icons/pulse-512.png"
+      },
+      "uri_scheme": "blasto-pulse://",
+      "operator_only": false,
+      "repos": {
+        "web": "blastoinc/pulse",
+        "desktop": "blastoinc/pulse-desktop",
+        "mobile": "blastoinc/pulse-mobile"
+      }
+    },
+    {
+      "id": "bots",
+      "display_name": {
+        "en": "Blasto Bots",
+        "es": "Blasto Bots"
+      },
+      "icon_key": "bots",
+      "icons": {
+        "svg": "repo-icons/bots.svg",
+        "png": "repo-icons/bots-512.png"
+      },
+      "uri_scheme": "blasto-bots://",
+      "operator_only": false,
+      "repos": {
+        "web": "blastoinc/bots",
+        "desktop": "blastoinc/bots-desktop",
+        "mobile": "blastoinc/bots-mobile"
+      }
+    },
+    {
+      "id": "admin",
+      "display_name": {
+        "en": "Blasto Admin",
+        "es": "Blasto Admin"
+      },
+      "icon_key": "admin",
+      "icons": {
+        "svg": "repo-icons/admin.svg",
+        "png": "repo-icons/admin-512.png"
+      },
+      "uri_scheme": null,
+      "operator_only": true,
+      "repos": {
+        "web": "blastoinc/admin",
+        "desktop": null,
+        "mobile": null
+      }
+    }
+  ],
+  "excluded_repos": ["blastoinc/branding", "blastoinc/website", "blastoinc/blasto", "blastoinc/core-safety", "blastoinc/stack-installer", "blastoinc/node-desktop"],
+  "rules": {
+    "source": "Use authenticated GET /api/entitlements or GET /api/app-switcher if the host lacks an entitlements endpoint.",
+    "tenant_products": "Intersect verified Manifest.entitlements.products with the authenticated user’s RBAC product_scopes when scoped.",
+    "admin": "Evaluate admin separately from tenant products. Include it only with Core SSO operator permission and a configured ADMIN_PUBLIC_URL or tenant admin URL.",
+    "origins": "Resolve web_url on the server from Tenant.instance_urls or environment configuration. Require a valid HTTPS origin. Allow HTTP only on localhost or 127.0.0.1 with BLASTO_LOCAL_MODE=true. Omit missing, invalid or placeholder origins. Never hardcode *.blasto.dev destinations.",
+    "order": "Return each eligible id once in canonical_order, pinning command-center first whenever entitled. Clients preserve server order.",
+    "visibility": "Show only entitled apps. Never show locked, disabled, upgrade or upsell rows.",
+    "collapse": {
+      "max_entitled_apps": 1,
+      "render": "Static current icon and name only. Omit the button, chevron, hover state, aria-haspopup, click and tap handlers, menu and switcher shortcuts including Cmd/Ctrl + K."
+    },
+    "execution": "Use deterministic API and local cache reads only. Never call an LLM for entitlements, rendering, URL resolution, navigation or search.",
+    "refresh": "Refresh on boot, authentication, throttled foreground resume and entitlement revision increases. Apply changes immediately.",
+    "cache": "Scope the last payload by tenant_id and user_sub in memory or sessionStorage on web and secure app state on native platforms. On network errors or 5xx, use the cache or static mark and retry on focus without blocking the host.",
+    "logout": "Trigger Core backchannel logout and clear cached entitlements immediately on sign-out.",
+    "suspension": "On HTTP 402 LICENSE_SUSPENDED, show the host renewal screen and never bypass suspension via navigation or cache. Collapse for tenant-wide suspension or expose only active entitled apps."
+  },
+  "layout": {
+    "position": "top-left",
+    "header_height_px": {
+      "web": 48,
+      "desktop": 48
+    },
+    "mobile_app_bar_height_px": {
+      "min": 52,
+      "max": 56
+    },
+    "left_padding_px": {
+      "min": 12,
+      "max": 16
+    },
+    "icon_px": 20,
+    "name_weight": 600,
+    "name_overflow": "ellipsis",
+    "chevron_down_px": 14,
+    "popover": {
+      "anchor": "below-left",
+      "gap_px": 6,
+      "min_width_px": 220,
+      "max_width_px": 280
+    },
+    "mobile_sheet": {
+      "type": "modal bottom sheet",
+      "drag_handle": true,
+      "top_radius_px": 16,
+      "min_row_height_dp": 48,
+      "min_touch_target_pt": 48,
+      "respect_safe_area": true,
+      "carplay_visible": false
+    },
+    "row": "Icon and name with no subtitle by default. Right-align a checkmark on the current app and expose its selected state. Selecting it closes the menu and restores trigger focus without reloading."
+  },
+  "tokens": {
+    "source": "tokens/brand-tokens.json",
+    "colors": {
+      "light": ["bg", "surface", "ink", "muted", "line", "accent", "accentSoft"],
+      "dark": ["bg", "surface", "ink", "muted", "line", "accent", "accentHighlight"]
+    },
+    "radii": ["sm", "md", "lg", "pill"],
+    "typography": ["display.family", "body.family"]
+  },
+  "interaction": {
+    "web_and_desktop": "Toggle the pill menu on click. Wrap focus with Up and Down, jump with Home and End, activate with Enter or Space and restore trigger focus on Escape or outside click.",
+    "quick_jump": "For two or more apps, Cmd/Ctrl + K opens quick jump or the host palette section. Filter locally by name substring, select with arrow keys, open with Enter or use Cmd/Ctrl + Enter for a new tab. Escape dismisses and restores focus.",
+    "mobile": "Tap the pill to open the sheet with switcher_sheet_title and entitled rows."
+  },
+  "handoff": {
+    "web": "Open web_url in the same tab by default. Cmd/Ctrl + click or middle click opens a new tab with noopener noreferrer. Reuse the Core SSO session via OIDC.",
+    "security": "Never put tokens, session cookies or secrets in URI queries. Native apps use their own Keychain or Keystore session or Core SSO with PKCE.",
+    "fallback": "For null schemes, missing handlers, failed probes or launch failures, open the validated web_url.",
+    "desktop": {
+      "uri": "<scheme>open?origin=<encoded web_url>",
+      "launch": "In the Electron main process probe the registered uri_scheme first. Use shell.openExternal with encodeURIComponent(web_url) for origin. Focus the receiving window and bind to the tenant origin.",
+      "fallback": "System browser or configured authenticated web tab."
+    },
+    "mobile": {
+      "uri": "<scheme>open",
+      "launch": "Probe with canLaunchUrl before using LaunchMode.externalApplication.",
+      "fallback": "Open web_url in an in-app browser session for SSO.",
+      "ios": {
+        "LSApplicationQueriesSchemes": ["blasto-command-center", "blasto-vibe", "blasto-pulse", "blasto-bots"]
+      },
+      "android": {
+        "queries": {
+          "action": "android.intent.action.VIEW",
+          "schemes": ["blasto-command-center", "blasto-vibe", "blasto-pulse", "blasto-bots"]
+        }
+      }
+    }
+  },
+  "locales": {
+    "en": {
+      "switcher_aria_label": "Switch Blasto app",
+      "switcher_menu_label": "Your Blasto apps",
+      "switcher_sheet_title": "Switch app",
+      "switcher_current_badge": "Current app",
+      "switcher_search_placeholder": "Jump to an app...",
+      "switcher_no_results": "No matching apps",
+      "switcher_shortcut_hint": "Quick jump",
+      "switcher_loading": "Loading apps...",
+      "switcher_error": "Unable to load apps. Please try again.",
+      "switcher_retry": "Retry",
+      "switcher_opening_web": "Opening in browser...",
+      "switcher_close": "Close app switcher"
+    },
+    "es": {
+      "switcher_aria_label": "Cambiar de aplicación de Blasto",
+      "switcher_menu_label": "Sus aplicaciones de Blasto",
+      "switcher_sheet_title": "Cambiar de aplicación",
+      "switcher_current_badge": "Aplicación actual",
+      "switcher_search_placeholder": "Ir a una aplicación...",
+      "switcher_no_results": "No hay aplicaciones coincidentes",
+      "switcher_shortcut_hint": "Acceso rápido",
+      "switcher_loading": "Cargando aplicaciones...",
+      "switcher_error": "No se pudieron cargar las aplicaciones. Inténtelo de nuevo.",
+      "switcher_retry": "Reintentar",
+      "switcher_opening_web": "Abriendo en el navegador...",
+      "switcher_close": "Cerrar selector de aplicaciones"
+    }
+  },
+  "switcher_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Blasto entitlements response with Cross-App Switcher v1",
+    "type": "object",
+    "required": ["api_version", "switcher"],
+    "properties": {
+      "api_version": { "const": "1" },
+      "switcher": { "$ref": "#/$defs/switcher" }
+    },
+    "additionalProperties": true,
+    "$defs": {
+      "app_id": {
+        "type": "string",
+        "enum": ["command-center", "core", "vibe", "pulse", "bots", "admin"]
+      },
+      "switcher": {
+        "type": "object",
+        "required": ["current_app", "revision", "entitled_apps"],
+        "properties": {
+          "current_app": { "$ref": "#/$defs/app_id" },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "entitled_apps": {
+            "type": "array",
+            "maxItems": 6,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/entitled_app" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "entitled_app": {
+        "type": "object",
+        "required": ["id", "name", "icon_key", "web_url", "uri_scheme", "sso_handoff"],
+        "properties": {
+          "id": { "$ref": "#/$defs/app_id" },
+          "name": {
+            "type": "string"
+          },
+          "icon_key": { "$ref": "#/$defs/app_id" },
+          "web_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^(https://[^/?#@\\s:]+|https://\\[[0-9A-Fa-f:.]+\\]|http://(localhost|127\\.0\\.0\\.1))(:[0-9]+)?/?$",
+            "description": "The server must also validate the configured origin and enforce local mode for HTTP."
+          },
+          "uri_scheme": {
+            "type": ["string", "null"]
+          },
+          "sso_handoff": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "id": { "const": "command-center" },
+              "name": { "const": "Command Center" },
+              "icon_key": { "const": "command-center" },
+              "uri_scheme": { "const": "blasto-command-center://" }
+            }
+          },
+          {
+            "properties": {
+              "id": { "const": "core" },
+              "name": { "const": "Blasto Core" },
+              "icon_key": { "const": "core" },
+              "uri_scheme": { "const": null }
+            }
+          },
+          {
+            "properties": {
+              "id": { "const": "vibe" },
+              "name": { "const": "Blasto Vibe" },
+              "icon_key": { "const": "vibe" },
+              "uri_scheme": { "const": "blasto-vibe://" }
+            }
+          },
+          {
+            "properties": {
+              "id": { "const": "pulse" },
+              "name": { "const": "Blasto Pulse" },
+              "icon_key": { "const": "pulse" },
+              "uri_scheme": { "const": "blasto-pulse://" }
+            }
+          },
+          {
+            "properties": {
+              "id": { "const": "bots" },
+              "name": { "const": "Blasto Bots" },
+              "icon_key": { "const": "bots" },
+              "uri_scheme": { "const": "blasto-bots://" }
+            }
+          },
+          {
+            "properties": {
+              "id": { "const": "admin" },
+              "name": { "const": "Blasto Admin" },
+              "icon_key": { "const": "admin" },
+              "uri_scheme": { "const": null }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "example": {
+    "api_version": "1",
+    "switcher": {
+      "current_app": "command-center",
+      "revision": 4,
+      "entitled_apps": [
+        {
+          "id": "command-center",
+          "name": "Command Center",
+          "icon_key": "command-center",
+          "web_url": "https://cc.customer-domain.example",
+          "uri_scheme": "blasto-command-center://",
+          "sso_handoff": true
+        },
+        {
+          "id": "core",
+          "name": "Blasto Core",
+          "icon_key": "core",
+          "web_url": "https://core.customer-domain.example",
+          "uri_scheme": null,
+          "sso_handoff": true
+        },
+        {
+          "id": "vibe",
+          "name": "Blasto Vibe",
+          "icon_key": "vibe",
+          "web_url": "https://vibe.customer-domain.example",
+          "uri_scheme": "blasto-vibe://",
+          "sso_handoff": true
+        },
+        {
+          "id": "pulse",
+          "name": "Blasto Pulse",
+          "icon_key": "pulse",
+          "web_url": "https://pulse.customer-domain.example",
+          "uri_scheme": "blasto-pulse://",
+          "sso_handoff": true
+        },
+        {
+          "id": "bots",
+          "name": "Blasto Bots",
+          "icon_key": "bots",
+          "web_url": "https://bots.customer-domain.example",
+          "uri_scheme": "blasto-bots://",
+          "sso_handoff": true
+        }
+      ]
+    }
+  }
+}
