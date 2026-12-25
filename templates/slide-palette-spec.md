@@ -1,4 +1,4 @@
-# Blasto Inc — Slide Deck & Brochure Palette Specification
+# Blasto Inc - Slide Deck & Brochure Palette Specification
 
 This specification governs all Blasto Inc presentation decks (`.pptx` and Google Slides) and product brochures (EN and ES).
 
@@ -21,5 +21,5 @@ This specification governs all Blasto Inc presentation decks (`.pptx` and Google
 
 ## Bilingual & Voice Standards
 - Maintain parity between English (`en`) and formal Spanish (`es`, strictly `usted` register).
-- Keep Blasto Node clearly positioned as included with Core (never a separate paid tier).
+- Never describe Blasto Node as free or included with Core. Position Blasto Node as adding a team's own computers as workers, and direct pricing questions to the Blasto team.
 - Command Center ships with every package and adapts automatically to the customer's owned modules.
