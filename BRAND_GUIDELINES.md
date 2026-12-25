@@ -128,3 +128,4 @@ See `templates/deck-theme-tokens.json` for the machine-readable deck values.
 - **Tone:** Crisp, direct, engineering-forward, and exception-first. Avoid hype or filler.
 - **Spanish Localization (`es`):** Always use formal **`usted`** register across all Spanish-language marketing, UI, decks, brochures, and web copy (`/es/` paths).
 - **Naming Hygiene:** Use only official **Blasto Inc** and product-family names (`Blasto`, `Core`, `Node`, `Bots`, `Vibe`, `Pulse`, `Command Center`, `Admin`). Never include personal developer handles, legacy internal codenames, or pre-brand identifiers in any asset, file name, metadata, or copy.
+- Blasto Node lets teams add their own computers as workers. Direct pricing questions to the Blasto team. Never claim that Core includes Node or that Node is free.

@@ -31,6 +31,8 @@ Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Gr
 | `templates/` | `slide-palette-spec.md` and `deck-theme-tokens.json` for presentations and brochures |
 | `spec/` | `branding.blastospec`, the BlastoSpec for this repository (JSON content) |
 
+Blasto Node lets teams add their own computers as workers. Direct pricing questions to the Blasto team.
+
 ---
 
 ## Covered Repositories (18)

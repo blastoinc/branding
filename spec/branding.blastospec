@@ -4,7 +4,7 @@
   "name": "Blasto Inc Branding",
   "owner": "Blasto Inc",
   "repository": "blastoinc/branding",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens, shared UI primitives and slide deck theme specifications.",
   "sources": ["README.md", "BRAND_GUIDELINES.md"],
   "contents": {
@@ -179,6 +179,11 @@
     {
       "id": "spanish-register",
       "rule": "Always use formal usted in all Spanish marketing, UI, decks, brochures and web copy.",
+      "severity": "must"
+    },
+    {
+      "id": "node-positioning",
+      "rule": "Blasto Node lets teams add their own computers as workers. Direct pricing questions to the Blasto team. Never claim that Core includes Node or that Node is free.",
       "severity": "must"
     },
     {
