@@ -25,9 +25,9 @@ Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Gr
 | `BRAND_GUIDELINES.md` | Official color palette, typography, logo clearspace/don'ts, platform badge rules, and EN/ES `usted` voice standards |
 | `tokens/` | `brand-tokens.json` and `brand-tokens.css` 2.0.0: 06 Light (Iridescent Horizon) and 03 Dark (Dusk Atelier) tokens, module accents, status colors and the `theme_preference` contract |
 | `ui/` | Shared primitives 2.0.0 for every module: `blasto-ui.css`, `blasto-ui.js`, `theme-head-snippet.html` and `version.json` |
-| `logos/` | Speed-B square marks (light, dark, solid, transparent), horizontal lockups (`Blasto` & `Blasto Inc`), `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, PWA icons, and `og-image-{light,dark}.png` |
+| `logos/` | Speed-B square marks (light, dark, solid, transparent), horizontal lockups (`Blasto` & `Blasto Inc`), `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, PWA icons, and `og-image-{light,dark}.png` (06 Light and 03 Dark Dusk Atelier) |
 | `repo-icons/` | Individual `<repo>.svg` + `<repo>-512.png` icons for all 18 `blastoinc` repos + `repo-icons-sheet.png` |
-| `social-previews/` | Individual `<repo>-social.png` (1280×640) GitHub social preview banners for all 18 repos + `repo-banners-sheet.png` |
+| `social-previews/` | Individual `<repo>-social.png` (1280×640) GitHub social preview banners for all 18 repos + `repo-banners-sheet.png`, on the 03 Dark (Dusk Atelier) palette |
 | `templates/` | `slide-palette-spec.md` and `deck-theme-tokens.json` for presentations and brochures |
 | `spec/` | `branding.blastospec`, the BlastoSpec for this repository (JSON content) |
 

@@ -7,7 +7,7 @@ This document is the single source of truth for the Blasto Inc visual identity, 
 ## 1. Brand Palette
 
 ### Product UI: 06 Light (Iridescent Horizon) and 03 Dark (Dusk Atelier)
-Applies to Core, Vibe, Bots, Pulse, Admin, Command Center, the desktop and mobile apps, and `blasto.dev`.
+This is the canonical Blasto Inc brand palette. It applies to Core, Vibe, Bots, Pulse, Admin, Command Center, the desktop and mobile apps, `blasto.dev`, the Open Graph images (`logos/og-image-light.png` and `logos/og-image-dark.png`), and the GitHub social preview banners (`social-previews/`). Light assets use 06 Light and dark assets use 03 Dark (Dusk Atelier).
 
 | Role | Token | 06 Light | 03 Dark | Use |
 |---|---|---|---|---|
@@ -55,8 +55,8 @@ Applies to Core, Vibe, Bots, Pulse, Admin, Command Center, the desktop and mobil
 
 See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readable tokens, and `ui/` for the shared components.
 
-### Ember Palette (Logos, Repository Icons, Social Previews & Decks)
-These assets keep the warm ember palette. Do not use it for product UI.
+### Ember Palette (Logos, Repository Icons & Decks)
+Logos, repository icons, slide decks and brochures keep the warm ember palette. Do not use it for product UI, Open Graph images or social preview banners.
 
 #### Ember Light
 | Color | Hex | Role |
@@ -120,7 +120,7 @@ See `templates/deck-theme-tokens.json` for the machine-readable deck values.
   - Desktop repos (`*-desktop`) carry a minimalist **monitor** badge in the bottom-right corner.
   - Mobile repos (`*-mobile`) carry a minimalist **smartphone** badge in the bottom-right corner.
 - **Cross-App Switcher** uses the same 20 px base icons without platform badges and untranslated app names on every platform. Show only entitled apps in the order defined by [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json). With one or fewer apps, show only the static current app icon and name.
-- **GitHub Social Previews (`social-previews/`):** Standardized `1280×640` (2:1) dark editorial cards featuring the repo icon, `blastoinc/<repo>` title, concise subtitle, and subtle dot-grid texture.
+- **GitHub Social Previews (`social-previews/`):** Standardized `1280×640` (2:1) dark editorial cards featuring the repo icon, `blastoinc/<repo>` title, concise subtitle, and subtle dot-grid texture. They use the 03 Dark (Dusk Atelier) canvas `#141318` with ink `#F6F5FA`, matching the refreshed Open Graph images.
 
 ---
 

@@ -73,7 +73,7 @@
     }
   },
   "emberPalette": {
-    "scope": "Logos, repository icons, social previews, slide decks and brochures",
+    "scope": "Logos, repository icons, slide decks and brochures",
     "light": {
       "bg": "#f7f6f2",
       "surface": "#fffefa",
@@ -118,7 +118,7 @@
   "invariants": [
     {
       "id": "palette",
-      "rule": "Use palette for product UI and emberPalette for logos, repository icons, social previews and decks. Never recolor the mark outside emberPalette.",
+      "rule": "palette (06 Light Iridescent Horizon and 03 Dark Dusk Atelier) is the canonical brand palette: use it for product UI, Open Graph images and social preview banners. Use emberPalette for logos, repository icons and decks. Never recolor the mark outside emberPalette.",
       "severity": "must"
     },
     {
@@ -168,7 +168,7 @@
     },
     {
       "id": "social-previews",
-      "rule": "Social previews are 1280x640 dark cards with the repository icon, the blastoinc/<repo> title, a concise subtitle and a subtle dot-grid texture.",
+      "rule": "Social previews are 1280x640 dark cards on the 03 Dark (Dusk Atelier) canvas #141318 with the repository icon, the blastoinc/<repo> title, a concise subtitle and a subtle dot-grid texture. Open Graph images use 06 Light for the light card and 03 Dark (Dusk Atelier) for the dark card.",
       "severity": "must"
     },
     {
