@@ -4,16 +4,17 @@
   "name": "Blasto Inc Branding",
   "owner": "Blasto Inc",
   "repository": "blastoinc/branding",
-  "revision": 4,
+  "revision": 5,
   "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens, shared UI primitives and slide deck theme specifications.",
   "sources": ["README.md", "BRAND_GUIDELINES.md"],
   "contents": {
-    "contracts/": "app-switcher-v1.json defines the Cross-App Switcher catalog, layout, handoff rules, localized copy and entitlements response schema.",
+    "contracts/": "app-switcher-v1.json defines the Cross-App Switcher catalog, plain-language EN/ES descriptions, layout, signed-out fallback, handoff rules, localized copy and entitlements response schema.",
     "logos/": "Speed-B square marks (light, dark, solid, transparent), horizontal lockups (Blasto and Blasto Inc), favicon.svg, favicon.ico, favicon-32x32.png, apple-touch-icon.png, PWA icons and og-image-{light,dark}.png.",
     "repo-icons/": "<repo>.svg and <repo>-512.png icons for all 18 repositories, plus repo-icons-sheet.png.",
     "social-previews/": "<repo>-social.png GitHub social preview banners (1280x640) for all 18 repositories, plus repo-banners-sheet.png.",
     "tokens/": "brand-tokens.json and brand-tokens.css 2.0.0: 06 Light (Iridescent Horizon) and 03 Dark (Dusk Atelier) surfaces, gradients, module accents, status colors, typography, radii, spacing and the theme_preference contract.",
     "ui/": "Versioned shared primitives vendored by every module: blasto-ui.css (mirrored tokens, legacy aliases and components), blasto-ui.js (window.BlastoUI), theme-head-snippet.html (blocking <head> script that prevents a flash of the wrong theme) and version.json.",
+    "test/": "blasto-ui.test.mjs, the dependency-free unit tests for ui/blasto-ui.js and its agreement with the contract. Run node --test test/blasto-ui.test.mjs.",
     "templates/": "slide-palette-spec.md and deck-theme-tokens.json for presentations and brochures."
   },
   "repositories": {
@@ -103,11 +104,21 @@
     "sourceOfTruth": "Employee/user profile in Core"
   },
   "ui": {
-    "version": "2.0.0",
+    "version": "2.1.0",
     "global": "window.BlastoUI",
-    "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "initNavSheet", "openNavSheet", "closeNavSheet", "statusStrip", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
-    "components": [".blasto-topbar", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
-    "legacyAliases": ["--bg", "--card", "--surface", "--ink", "--muted", "--line", "--accent", "--good", "--bad", "--warn"]
+    "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "initNavSheet", "openNavSheet", "closeNavSheet", "isSameTabNavigation", "APP_SWITCHER_ORDER", "getDefaultApps", "sortSwitcherApps", "renderSwitcherItems", "initAppSwitcher", "statusStrip", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
+    "components": [".blasto-topbar", ".blasto-header", ".blasto-topbar-menu", ".blasto-topbar-brand", ".blasto-topbar-name", ".blasto-topbar-title", ".blasto-topbar-spacer", ".blasto-topbar-actions", ".blasto-topbar-account", ".blasto-app-switcher", ".blasto-app-switcher-btn", ".blasto-app-menu", ".blasto-app-list", ".blasto-app-item", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
+    "legacyAliases": ["--bg", "--card", "--surface", "--ink", "--muted", "--line", "--accent", "--good", "--bad", "--warn"],
+    "header": {
+      "heightPx": 56,
+      "mobileBelowPx": 768,
+      "desktop": ["app switcher", "app logo and name", "page title (optional)", "spacer", "page actions", "account or Sign out"],
+      "mobile": ["menu button", "app logo and title", "compact actions", "account or Sign out"]
+    },
+    "appHosts": {
+      "production": ["command.blasto.dev", "core.blasto.dev", "vibe.blasto.dev", "pulse.blasto.dev", "bots.blasto.dev", "admin.blasto.dev"],
+      "development": ["command.dev.blasto.dev", "core.dev.blasto.dev", "vibe.dev.blasto.dev", "pulse.dev.blasto.dev", "bots.dev.blasto.dev", "admin.dev.blasto.dev"]
+    }
   },
   "typography": {
     "display": "Outfit Bold (700)",
@@ -163,7 +174,12 @@
     },
     {
       "id": "app-switcher",
-      "rule": "Show only entitled apps in the order defined by contracts/app-switcher-v1.json. Use the canonical names and base icons across platforms.",
+      "rule": "Show only entitled apps in the order defined by contracts/app-switcher-v1.json. Signed-out pages and missing or failed entitlements show the full default list for the same environment and never collapse to one app. Use the canonical names, descriptions and base icons across platforms.",
+      "severity": "must"
+    },
+    {
+      "id": "shared-header",
+      "rule": "Every web app uses the 56px .blasto-topbar with the control order in ui.header. The mobile navigation sheet lists the same apps as the desktop switcher, and tapping a link in the sheet always navigates.",
       "severity": "must"
     },
     {

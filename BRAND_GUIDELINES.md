@@ -119,7 +119,8 @@ See `templates/deck-theme-tokens.json` for the machine-readable deck values.
   - Web / API / Platform repos use the clean base glyph with no corner badge.
   - Desktop repos (`*-desktop`) carry a minimalist **monitor** badge in the bottom-right corner.
   - Mobile repos (`*-mobile`) carry a minimalist **smartphone** badge in the bottom-right corner.
-- **Cross-App Switcher** uses the same 20 px base icons without platform badges and untranslated app names on every platform. Show only entitled apps in the order defined by [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json). With one or fewer apps, show only the static current app icon and name.
+- **Cross-App Switcher** uses the same base icons without platform badges and untranslated app names on every platform, each with the one-line description from [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json) in the reader's language. Show only entitled apps, in the contract's order. With one entitled app, show only the static current app icon and name. Signed-out pages, and pages that cannot load entitlements, show the full list for the same environment.
+- **Shared web header:** 56 px, frosted, with a 1 px bottom border. Desktop order is app switcher, logo and app name, optional page title, spacer, page actions, then account or Sign out. Below 768 px the menu button replaces the app switcher, and the navigation sheet lists the same apps.
 - **GitHub Social Previews (`social-previews/`):** Standardized `1280×640` (2:1) dark editorial cards featuring the repo icon, `blastoinc/<repo>` title, concise subtitle, and subtle dot-grid texture. They use the 03 Dark (Dusk Atelier) canvas `#141318` with ink `#F6F5FA`, matching the refreshed Open Graph images.
 
 ---
