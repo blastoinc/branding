@@ -21,13 +21,14 @@ Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Gr
 
 | Directory / File | Contents |
 |---|---|
-| [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json) | Cross-App Switcher v1 app catalog, layout, handoff rules, EN/ES copy and entitlements response schema |
+| [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json) | Cross-App Switcher v1 app catalog, EN/ES descriptions, layout, signed-out fallback, handoff rules, EN/ES copy and entitlements response schema |
 | `BRAND_GUIDELINES.md` | Official color palette, typography, logo clearspace/don'ts, platform badge rules, and EN/ES `usted` voice standards |
 | `tokens/` | `brand-tokens.json` and `brand-tokens.css` 2.0.0: 06 Light (Iridescent Horizon) and 03 Dark (Dusk Atelier) tokens, module accents, status colors and the `theme_preference` contract |
-| `ui/` | Shared primitives 2.0.0 for every module: `blasto-ui.css`, `blasto-ui.js`, `theme-head-snippet.html` and `version.json` |
+| `ui/` | Shared primitives 2.1.0 for every module: `blasto-ui.css`, `blasto-ui.js`, `theme-head-snippet.html` and `version.json` |
 | `logos/` | Speed-B square marks (light, dark, solid, transparent), horizontal lockups (`Blasto` & `Blasto Inc`), `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, PWA icons, and `og-image-{light,dark}.png` (06 Light and 03 Dark Dusk Atelier) |
 | `repo-icons/` | Individual `<repo>.svg` + `<repo>-512.png` icons for all 18 `blastoinc` repos + `repo-icons-sheet.png` |
 | `social-previews/` | Individual `<repo>-social.png` (1280×640) GitHub social preview banners for all 18 repos + `repo-banners-sheet.png`, on the 03 Dark (Dusk Atelier) palette |
+| `test/` | Unit tests for `ui/blasto-ui.js` and the switcher contract: `node --test test/blasto-ui.test.mjs` |
 | `templates/` | `slide-palette-spec.md` and `deck-theme-tokens.json` for presentations and brochures |
 | `spec/` | `branding.blastospec`, the BlastoSpec for this repository (JSON content) |
 
@@ -68,12 +69,19 @@ Copy `ui/` into the module, pin it to `ui/version.json`, and do not edit the cop
 </head>
 <body>
   <header class="blasto-topbar">
-    <span class="module-pill">Core</span>
-    <span class="topbar-title">System</span>
-    <button class="icon-btn" aria-label="Menu" aria-controls="nav">☰</button>
+    <button type="button" class="icon-btn blasto-topbar-menu" aria-label="Menu" aria-controls="nav">☰</button>
+    <div class="blasto-app-switcher">
+      <button type="button" class="blasto-app-switcher-btn" data-blasto-app-switcher></button>
+    </div>
+    <a class="blasto-topbar-brand" href="/"><img src="/repo-icons/core.svg" alt=""><span class="blasto-topbar-name">Blasto Core</span></a>
+    <span class="blasto-topbar-title">System</span>
+    <span class="blasto-topbar-spacer"></span>
+    <div class="blasto-topbar-actions"><button type="button" class="btn btn-secondary">Help</button></div>
+    <div class="blasto-topbar-account"><button type="button" class="btn btn-ghost">Sign out</button></div>
   </header>
   <nav id="nav" class="blasto-nav-sheet" aria-label="Menu" hidden>
     <button class="icon-btn" data-blasto-nav-close aria-label="Close">✕</button>
+    <div data-blasto-app-list></div>
     <a class="nav-item" href="/system" aria-current="page">System</a>
     <div data-blasto-theme-control></div>
   </nav>
@@ -82,6 +90,8 @@ Copy `ui/` into the module, pin it to `ui/version.json`, and do not edit the cop
 
 ```js
 BlastoUI.initNavSheet();
+const switcher = BlastoUI.initAppSwitcher();              // signed out: all 6 apps for this environment
+switcher.update({ apps: payload.switcher.entitled_apps }); // signed in: the server's list
 BlastoUI.initTheme({ profilePreference: user.theme_preference, onChange: saveThemeToProfile });
 
 form.addEventListener('input', () => BlastoUI.setFormDirty(form, 'dirty'));
@@ -102,6 +112,11 @@ BlastoUI.checkOverflow(); // development only
 ```
 
 - `runAction` expects the task to reject on failure, so make API helpers throw on non-2xx responses. An error's `status` and `requestId` appear under *Details*.
+- `initAppSwitcher` finds the current app from `<html data-module>`, then the hostname, or takes `currentApp`. Icons load from `/repo-icons/<id>.svg`; pass `iconBase` if the app serves them elsewhere. Pass `lang` if it differs from `<html lang>`.
+- An empty or missing `apps` list shows `BlastoUI.getDefaultApps()`. `*.dev.blasto.dev` pages link only to development and all other pages link only to production. A list with exactly one app hides the switcher, as the contract requires, so do not pass a one-app list for signed-out visitors.
+- In React, render the button, `<div ref={list} />` and nothing inside them, call `initAppSwitcher({ trigger, navList, apps })` in an effect and return `() => switcher.destroy()`. For custom rows, use `BlastoUI.sortSwitcherApps(apps, { lang })`, which fills in `description`.
+- Same-tab links in `.blasto-nav-sheet` open through `location.assign`, because iPhone Safari drops a navigation whose link is hidden during the tap. A router keeps control by calling `preventDefault()` on the click. New-tab clicks, downloads and `#` links keep the browser's behavior.
+- The kit does not reset the page margin. Set `body { margin: 0 }` so the top bar reaches the edges.
 - Do not put `overflow: hidden` or `overflow: auto` on an ancestor of `.blasto-topbar`, because it breaks sticky positioning.
 - Remove a module's own `--bg`, `--card`, `--accent` and similar declarations, or they override the aliases.
 - The font families are named, not bundled. Self-host Outfit, Geist and Geist Mono, or the system fallbacks apply.
