@@ -538,6 +538,10 @@ class Enforcement(unittest.TestCase):
         # These combine in millions of ways, so the mount is unclear. That is reported instead of listing them all.
         steps = " ".join(f'if (v{i}) {{ rest = rest.stripPrefix("p{i}/"); }}' for i in range(12))
         self.assertEqual(self.mounted(start + steps + " }"), {("one", "")})
+        # The same goes for prefixes with a leading slash, which are added to the ones before them.
+        start = start.replace("/api/a/", "/api")
+        self.assertEqual(self.mounted(start + 'rest = rest.stripPrefix("/in"); }'), {("one", "/api"), ("one", "/api/in")})
+        self.assertEqual(self.mounted(start + steps.replace('"p', '"/p').replace('/")', '")') + " }"), {("one", "")})
 
     def test_prefix_variable_needs_no_entry_of_its_own(self):
 
@@ -608,6 +612,162 @@ class Enforcement(unittest.TestCase):
         code, output = self.check()
         self.assertEqual(code, 1, output)
         self.assertIn("error: GET usage (blasto/trust.blasto) is not listed in the BlastoSpec. The prefix it is mounted under is unclear.", output)
+
+    def needs(self, source, *routes, unneeded=()):
+        """Check that the source passes with entries for exactly these routes, and fails without any one of them."""
+        self.write("blasto/routes.blasto", source)
+        self.spec(*routes)
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        for route in routes:
+            # The other entries keep every prefix in use, so only the route itself is missing.
+            self.spec(*(r for r in routes if r != route), route + "-other", *unneeded)
+            code, output = self.check()
+            self.assertEqual(code, 1, output)
+            mount, _, name = route.rpartition("/")
+            self.assertIn(f"error: {name} (blasto/routes.blasto) is not listed in the BlastoSpec under {mount}/.", output)
+
+    def test_shadowed_variable_in_a_closed_block_needs_no_entry(self):
+        source = '''let rest = path.stripPrefix("/api/a/");
+            { let rest = "x"; rest = path.stripPrefix("/api/b/"); }
+            if (rest === "one") {}'''
+        self.write("blasto/routes.blasto", source)
+        self.spec("/api/a/one", "/api/b/audit")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.spec("/api/a/audit", "/api/b/one")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/a/.", output)
+        self.assertNotIn("under /api/b/", output)
+        # Without the inner declaration it is the same variable, so both routes exist.
+        self.needs(source.replace("{ let rest = \"x\";", "if (v1) {"), "/api/a/one", "/api/b/one")
+
+    def test_assignment_belongs_to_the_variable_that_is_in_scope(self):
+        a, b = "/api/a/", "/api/b/"
+        start = 'let rest = path.stripPrefix("/api/a/"); '
+        other = 'rest = path.stripPrefix("/api/b/");'
+        check = 'if (rest === "one") {}'
+        cases = {
+            '{ let rest = "x"; OTHER } CHECK': {a},
+            "{ let rest; OTHER } CHECK": {a},
+            "{ let rest: string; OTHER } CHECK": {a},
+            '{ let kind = "x", rest = "y"; OTHER } CHECK': {a},
+            "{ let { rest } = parts; OTHER } CHECK": {a},
+            '{ let rest = "x"; if (v1) { OTHER } } CHECK': {a},
+            'if (v1) { let rest = "x"; OTHER } else { log(); } CHECK': {a},
+            "for (let rest of items) { OTHER } CHECK": {a},
+            'for (let rest = "x"; more(); next()) { OTHER } CHECK': {a},
+            "items.forEach((rest) => { OTHER }); CHECK": {a},
+            "function other(rest: string) { OTHER } CHECK": {a},
+            'while (more()) { CHECK { let rest = "x"; OTHER } }': {a},
+            # The comparison is with the inner variable.
+            '{ let rest = "x"; OTHER CHECK }': {b},
+            '{ let rest = "x"; if (v1) { OTHER } CHECK }': {b},
+            # These assign to the outer variable.
+            "{ OTHER } CHECK": {a, b},
+            '{ OTHER let rest = "x"; } CHECK': {a, b},
+            '{ { let rest = "x"; } OTHER } CHECK': {a, b},
+            "{ let { rest: kind } = parts; OTHER } CHECK": {a, b},
+            "{ let restored = 1; OTHER } CHECK": {a, b},
+            "items.forEach((item) => { OTHER }); CHECK": {a, b},
+            # The initial value of the inner variable still reads the outer one.
+            '{ const rest = rest.stripPrefix("in/"); CHECK }': {a + "in/"},
+        }
+        for source, mounts in cases.items():
+            with self.subTest(source):
+                source = start + source.replace("OTHER", other).replace("CHECK", check)
+                self.assertEqual(self.mounted(source), {("one", mount) for mount in mounts})
+                source = source.replace("rest", "tail").replace('tail === "one"', '"one" === tail')
+                self.assertEqual(self.mounted(source), {("one", mount) for mount in mounts})
+
+    def test_prefixes_removed_in_steps_need_the_full_route(self):
+        cases = [
+            'const NAME = path.stripPrefix("/api").stripPrefix("/admin/"); if (NAME === "one") {}',
+            'const below = path.stripPrefix("/api"); const NAME = below.stripPrefix("/admin/"); if ("one" === NAME) {}',
+            'const NAME = path.stripPrefix("/api").stripPrefix("/admin").stripPrefix("/"); if (NAME === "one") {}',
+            'const base = "/admin/"; const NAME = path.stripPrefix("/api").stripPrefix(base); if (NAME === "one") {}',
+            'const below = path.stripPrefix("/api"); if (below.startsWith("/admin/")) { const NAME = below.stripPrefix("/admin/"); if (NAME === "one") {} }',
+            'function admin(below: string) { const NAME = below.stripPrefix("/admin/"); return NAME === "one"; } admin(path.stripPrefix("/api"));',
+        ]
+        for source in cases:
+            for name in ["rest", "tail"]:
+                with self.subTest(source, name=name):
+                    self.write("blasto/routes.blasto", source.replace("NAME", name))
+                    self.spec("/api/admin/one")
+                    code, output = self.check()
+                    self.assertEqual(code, 0, output)
+                    self.spec("/api/admin/audit", "/admin/one", "/api/one")
+                    code, output = self.check()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn("error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/admin/.", output)
+                    self.assertEqual(output.count("error:"), 1, output)
+
+    def test_nested_prefix_guard_is_below_the_removed_prefix(self):
+        self.assertEqual(found('const tail = path.stripPrefix("/api").stripPrefix("/admin/");'), {"/api*", "/api/admin/*"})
+        self.assertEqual(found('const tail = path.stripPrefix("/api"); if (tail.startsWith("/admin/")) {}'), {"/api*", "/api/admin/*"})
+        self.assertEqual(found('const key = method + " " + path.stripPrefix("/api"); if (key.startsWith("GET /admin/")) {}'),
+                         {"/api*", "GET /api/admin/*"})
+        # The guard is still a guard, so something below it has to be listed.
+        self.write("blasto/routes.blasto", 'const tail = path.stripPrefix("/api"); if (tail.startsWith("/admin/")) {}')
+        self.spec("/api/other", "/admin/one")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: /api/admin/* (blasto/routes.blasto) is not listed", output)
+        # The function that checks for the prefix can be in another file than the call.
+        self.write("blasto/routes.blasto", 'admin(path.stripPrefix("/api"));')
+        self.write("blasto/admin.blasto", 'export function admin(tail: string) { return tail.startsWith("/admin/"); }')
+        self.spec("/api/admin/one")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+
+    def test_prefix_that_may_not_have_been_removed(self):
+        api, admin, a, b = "/api/admin/", "/admin/", "/api/a/", "/api/b/"
+        cases = {
+            # The first prefix is only removed sometimes, so the second one can also be the root.
+            'const below = v1 ? path.stripPrefix("/api") : path; const NAME = below.stripPrefix("/admin/"); CHECK': {api, admin},
+            'let below = path; if (v1) { below = path.stripPrefix("/api"); } const NAME = below.stripPrefix("/admin/"); CHECK': {api, admin},
+            'function go(below: string) { const NAME = below.stripPrefix("/admin/"); CHECK } go(path); go(path.stripPrefix("/api"));': {api, admin},
+            # What remains after /api/a/ has no leading slash, so these are two roots of which one is removed.
+            'const NAME = path.stripPrefix("/api/a/").stripPrefix("/api/b/"); CHECK': {a, b},
+            # The start of the path is not shown, so the mount is unclear.
+            'const NAME = path.stripPrefix(prefixOf(kind)).stripPrefix("/admin/"); CHECK': {""},
+        }
+        for source, mounts in cases.items():
+            for name in ["rest", "tail"]:
+                with self.subTest(source, name=name):
+                    text = source.replace("CHECK", 'if (NAME === "one") {}').replace("NAME", name)
+                    self.assertEqual(self.mounted(text), {("one", mount) for mount in mounts})
+
+    def test_comment_between_tokens_does_not_hide_a_route(self):
+        cases = [
+            'const/* comment */tail = path.stripPrefix("/api/a/"); if (tail === "one") {}',
+            'const/**/tail = path.stripPrefix("/api/a/"); if (tail === "one") {}',
+            'const/* two\nlines */tail = path.stripPrefix("/api/a/"); if (tail === "one") {}',
+            'const// comment\ntail = path.stripPrefix("/api/a/"); if (tail === "one") {}',
+            'function/* comment */trust(tail: string) { return/* comment */tail === "one"; } trust(path.stripPrefix("/api/a/"));',
+            # Comments in every other place.
+            'const tail/* c */=/* c */path/* c */./* c */stripPrefix/* c */(/* c */"/api/a/"/* c */)/* c */; if (tail/* c */===/* c */"one") {}',
+            'const tail = path.stripPrefix("/api/a/"); if (tail/* c */./* c */trim/* c */(/* c */)/* c */=== "one") {}',
+            'const tail = path.stripPrefix("/api/a/"); if (["one"/* c */]/* c */./* c */includes/* c */(/* c */tail)) {}',
+            'const tail = path // it\'s the path\n  .stripPrefix("/api/a/"); // done\nif (tail === "one") {}',
+        ]
+        for source in cases:
+            with self.subTest(source):
+                self.needs(source, "/api/a/one")
+        self.write("blasto/routes.blasto", "")
+        self.assertEqual(self.mounted('const rest = path.stripPrefix("/api/a/"); const row = record/* c */(rest, "deals", "none");'), {("deals", "/api/a/")})
+        self.assertEqual(self.mounted('const tail = path.stripPrefix("/api/a/"); if (kindOf/* c */(tail) === "known" || tail/* c */[0] === "x") {}'), set())
+
+    def test_code_and_shape_have_the_same_positions(self):
+        text = 'const/* a\nb */tail = "x" + `y ${tail}`; // it\'s "text"\nlog("/* no comment */ // here");\n/* test(\n */ next . call (tail);\n'
+        source = coverage.Source(text)
+        self.assertEqual(len(source.code), len(source.shape))
+        self.assertEqual(source.code.count("\n"), text.count("\n"))
+        self.assertRegex(source.code, r"^const\s+tail = ")
+        self.assertIn('log("/* no comment */ // here");', source.code)
+        self.assertEqual([m.start() for m in coverage.re.finditer(r"[;(]", source.shape)],
+                         [m.start() for m in coverage.re.finditer(r"[;(]", source.code)])
 
     def test_missing_spec_or_pointer_fails(self):
         self.write("AGENTS.md", "No pointer.")
