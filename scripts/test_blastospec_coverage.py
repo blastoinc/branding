@@ -636,6 +636,84 @@ class Enforcement(unittest.TestCase):
                 self.assertEqual(code, 1, output)
                 self.assertIn("error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/a/.", output)
 
+    def test_uncalled_function_needs_no_entry(self):
+        start = 'let rest = path.stripPrefix("/api/a/"); '
+        for function in ['function other() { rest = path.stripPrefix("/api/b/"); }', 'const other = () => { rest = path.stripPrefix("/api/b/"); };',
+                         'const other = function () { rest = path.stripPrefix("/api/b/"); };']:
+            with self.subTest(function):
+                self.write("blasto/routes.blasto", start + function + ' if (rest === "one") {}')
+                self.spec("/api/a/one", "/api/b/audit")
+                code, output = self.check()
+                self.assertEqual(code, 0, output)
+                # The comparison itself still needs its entry.
+                self.spec("/api/a/audit", "/api/b/one")
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn("error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/a/.", output)
+                self.assertNotIn("under /api/b/", output)
+                # With a call the assignment runs, so both routes exist.
+                self.needs(start + function + ' other(); if (rest === "one") {}', "/api/a/one", "/api/b/one")
+
+    def test_assignment_in_a_function_happens_where_it_is_called(self):
+        a, b, c = "/api/a/", "/api/b/", "/api/c/"
+        start = 'let rest = path.stripPrefix("/api/a/"); '
+        other = 'rest = path.stripPrefix("/api/b/");'
+        third = 'rest = path.stripPrefix("/api/c/");'
+        check = 'if (rest === "one") {}'
+        cases = {
+            "function set() { OTHER } CHECK": {a},
+            "function set() { OTHER } CHECK set();": {a},
+            "function set() { OTHER set(); } CHECK": {a},
+            "function set() { OTHER } function go() { set(); } CHECK": {a},
+            "function set() { OTHER } if (v1) { set(); } else { CHECK }": {a},
+            "function set() { OTHER } set(); THIRD CHECK": {c},
+            "function set() { OTHER } api.set(); CHECK": {a},
+            "function set() { OTHER } { const set = clear; set(); } CHECK": {a},
+            "export function set() { OTHER } CHECK": {a},
+            "let set; set = () => { OTHER }; CHECK": {a},
+            "const set = async (item) => { OTHER }; CHECK": {a},
+            "function set() { OTHER } set(); CHECK": {a, b},
+            "set(); CHECK function set() { OTHER }": {a, b},
+            "function set() { OTHER } THIRD set(); CHECK": {b, c},
+            "function set() { OTHER } if (v1) { set(); } CHECK": {a, b},
+            "function set() { OTHER } if (v1) set(); CHECK": {a, b},
+            "function set() { OTHER } while (more()) { CHECK set(); }": {a, b},
+            "function set() { OTHER } function go() { set(); } go(); CHECK": {a, b},
+            "const set = async (item) => { OTHER }; await set(); CHECK": {a, b},
+            "const set = item => { OTHER }; set(1); CHECK": {a, b},
+            "let set; set = () => { OTHER }; set(); CHECK": {a, b},
+            # The comparison can be in a function that runs after the call.
+            "function set() { OTHER } function read() { CHECK } set(); read();": {a, b},
+            "function set() { OTHER } function read() { CHECK } read(); set();": {a},
+            "function set() { OTHER } export function read() { CHECK }": {a},
+            "export function set() { OTHER } export function read() { CHECK }": {a, b},
+            "function set() { OTHER } export function read() { CHECK } export function go() { set(); }": {a, b},
+            "function set() { OTHER } export function read() { THIRD CHECK } export function go() { set(); }": {c},
+            '@GET("/api/x") function set() { OTHER } export function read() { CHECK }': {a, b},
+            'function set() { OTHER } on("x", () => { CHECK }); set();': {a, b},
+            # Callbacks are called by what gets them, and so are functions without a name of their own.
+            "function set() { OTHER } items.forEach(set); CHECK": {a, b},
+            "const set = (item) => { OTHER }; items.forEach(set); CHECK": {a, b},
+            "function set() { OTHER } items.forEach((item) => set()); CHECK": {a, b},
+            "items.forEach(function (item) { OTHER }); CHECK": {a, b},
+            "const list = items.map((item) => { OTHER }); CHECK": {a, b},
+            "const kind = function () { OTHER }(); CHECK": {a, b},
+            "const table = { set: () => { OTHER } }; table.set(); CHECK": {a, b},
+            "const table = { set() { OTHER } }; table.set(); CHECK": {a, b},
+            "class Table { set = () => { OTHER }; go() { this.set(); } } CHECK": {a, b},
+        }
+        for source, mounts in cases.items():
+            with self.subTest(source):
+                source = start + source.replace("OTHER", other).replace("THIRD", third).replace("CHECK", check)
+                self.assertEqual(self.mounted(source), {("one", mount) for mount in mounts})
+        # The function can come before the variable, and the call can be in another file.
+        function = "function set() { " + other + " } "
+        self.assertEqual(self.mounted(function + start + check), {("one", a)})
+        self.assertEqual(self.mounted(function + start + "set(); " + check), {("one", a), ("one", b)})
+        source = start + function + "export function read() { " + check + " }"
+        self.assertEqual(self.mounted(source, "set();"), {("one", a), ("one", b)})
+        self.assertEqual(self.mounted(source, "clear();"), {("one", a)})
+
     def test_relative_route_with_an_unclear_mount_fails(self):
         self.write("blasto/routes.blasto", 'if (path.startsWith("/api/admin/trust/") || path.startsWith("/api/billing/")) {}')
         self.write("blasto/trust.blasto", 'if (key === "GET usage") {}')
@@ -751,6 +829,58 @@ class Enforcement(unittest.TestCase):
         self.spec("/api/admin/one")
         code, output = self.check()
         self.assertEqual(code, 0, output)
+
+    def test_methodless_prefix_check_needs_an_entry_below_it(self):
+        start = 'const NAME = path.stripPrefix("/api/a/"); '
+        cases = [
+            start + 'if (NAME.startsWith("hidden/")) {}',
+            start + 'if (!NAME.startsWith("hidden/")) {}',
+            start + 'if (NAME.trim().startsWith("hidden/")) {}',
+            start + 'const base = "hidden/"; if (NAME.startsWith(base)) {}',
+            'if (path.stripPrefix("/api/a/").startsWith("hidden/")) {}',
+            'function hit(NAME: string) { return NAME.startsWith("hidden/"); } hit(path.stripPrefix("/api/a/"));',
+            # Removing a prefix leaves a value without it as it is, so a comparison of the two checks for the prefix.
+            start + 'if (NAME.stripPrefix("hidden/") !== NAME) {}',
+            start + 'if (NAME === (NAME.stripPrefix("hidden/"))) {}',
+            start + 'const below = NAME.stripPrefix("hidden/"); if (below !== NAME) {}',
+            start + 'const base = "hidden/"; if (NAME.stripPrefix(base) !== NAME) {}',
+            start + 'if (NAME.stripPrefix("hidden/")) {}',
+            start + 'if (v1 && (v2 || !NAME.stripPrefix("hidden/"))) {}',
+        ]
+        for source in cases:
+            for name in ["rest", "tail"]:
+                with self.subTest(source, name=name):
+                    self.write("blasto/routes.blasto", source.replace("NAME", name))
+                    self.spec("/api/a/audit", "/api/b/hidden/one", "/hidden/one")
+                    code, output = self.check()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn("error: hidden/* (blasto/routes.blasto) is not listed in the BlastoSpec under /api/a/.", output)
+                    self.spec("/api/a/hidden/one")
+                    code, output = self.check()
+                    self.assertEqual(code, 0, output)
+
+    def test_methodless_prefix_check_follows_its_mounts(self):
+        a, b = "/api/a/", "/api/b/"
+        cases = {
+            'const tail = v1 ? path.stripPrefix("/api/a/") : path.stripPrefix("/api/b/"); if (tail.startsWith("in/")) {}': {("in/*", a), ("in/*", b)},
+            'const tail = path.stripPrefix("/api/a/").stripPrefix("in/"); if (tail.startsWith("deep/")) {}': {("deep/*", a + "in/")},
+            'const tail = path.stripPrefix("/api/a/"); if (tail.startsWith(`items/${id}/`)) {}': {("items/{}/*", a)},
+            'const tail = path.stripPrefix("/api/a/"); if (tail === "one" || tail.startsWith("in/")) {}': {("one", a), ("in/*", a)},
+            # The prefix was removed, but the code does not show it.
+            'const tail = path.stripPrefix(prefixOf(kind)); if (tail.startsWith("in/")) {}': {("in/*", "")},
+            # What is only removed is not a check. A comparison with the result has a route of its own.
+            'const tail = path.stripPrefix("/api/a/"); send(tail.stripPrefix("in/"));': set(),
+            'const tail = path.stripPrefix("/api/a/"); if (known(tail.stripPrefix("in/"))) {}': set(),
+            'const tail = path.stripPrefix("/api/a/"); if (tail.stripPrefix("in/") === "one") {}': {("one", a + "in/")},
+            # These are not checks of a whole remainder.
+            'const tail = path.stripPrefix("/api/a/"); if (name.startsWith("in/") || user.tail.startsWith("in/")) {}': set(),
+            'const tail = path.stripPrefix("/api/a/"); if (tail.split("/")[0].startsWith("in")) {}': set(),
+            'const tail = path.stripPrefix("/api/a/"); if (tail.startsWith("-") || tail.startsWith("/")) {}': set(),
+            'const flag = argument.stripPrefix("--"); if (flag.startsWith("no-")) {}': set(),
+        }
+        for source, routes in cases.items():
+            with self.subTest(source):
+                self.assertEqual(self.mounted(source), routes)
 
     def test_prefix_that_may_not_have_been_removed(self):
         api, admin, a, b = "/api/admin/", "/admin/", "/api/a/", "/api/b/"

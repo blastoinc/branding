@@ -151,6 +151,17 @@ class Repeated:
         return bool(self.update) and self.update[0] <= pos < self.update[1]
 
 
+class Body:
+    """The body of a function. Without a name the code does not show when it runs, such as for a callback."""
+
+    def __init__(self, start, stop, name=None, at=0, outside=False, member=False):
+        self.start, self.stop = start, stop
+        # The name that it is called by, and where that name is given to it.
+        self.name, self.at = name, at
+        # Whether code that is not shown can call it, and whether it can be called as a member, as in this.name().
+        self.outside, self.member = outside, member
+
+
 class Source:
     """A .blasto source in which a value can be followed back to the prefix that was stripped from it."""
 
@@ -164,6 +175,15 @@ class Source:
         self.typed = {i for m in re.finditer(r"\w<[^<>()=;]*(?:<[^<>()=;]*>[^<>()=;]*)*>(?=\()", self.shape)
                       for i in range(*m.span()) if self.shape[i] == ","}
         self.functions = []
+        # The body of every function by where it starts, and the names that other files call.
+        self.bodies = {}
+        # The functions that hold a position, and what a name means there. Both are looked up many times.
+        self.holders, self.bindings = {}, {}
+        self.outside = set()
+        for m in re.finditer(r"(\w*)\s*\(", self.shape):
+            body = re.compile(r"\)\s*(?::[^={};()]*)?\{").match(self.shape, self.end(m.end()))
+            if body and m.group(1) not in ("if", "for", "while", "match", "switch", "catch", "loop"):
+                self.bodies[body.end()] = Body(body.end(), self.end(body.end()))
         # Where the name of each declaration starts, which looks like a call otherwise.
         self.declared = set()
         for m in re.finditer(r"\bfunction\s+(\w+)\s*\(", self.shape):
@@ -173,6 +193,13 @@ class Source:
             body = self.shape.find("{", params[-1][1]) + 1
             if body:
                 self.functions.append((m.group(1), names, body, self.end(body)))
+                # A declaration without a body ends before the next bracket, which belongs to other code.
+                if ";" not in self.shape[params[-1][1]:body]:
+                    self.name_body(m.start(), body, self.end(body), m.start(1))
+        for m in re.finditer(r"\bfunction\s*\(", self.shape):
+            body = re.compile(r"\)[^={};()]*\{").match(self.shape, self.end(m.end()))
+            if body:
+                self.name_body(m.start(), body.end(), self.end(body.end()))
         self.known = {}
         # What remembered functions found here. A source is always looked at together with the same other sources.
         self.mounts = {}
@@ -183,6 +210,9 @@ class Source:
             stop = self.end(m.end(), "" if m.group(3) else ",;")
             self.repeated.append(Repeated(m.end(), stop, stop, "return", m.group(1) or m.group(2) or ""))
             self.declare(self.repeated[-1])
+            # The pattern of a match arm can be a string in parentheses.
+            if not re.compile(r"\(\s*" + QUOTE).match(self.code, m.start()):
+                self.name_body(m.start(), m.end(), stop)
         tails = set()
         for m in re.finditer(r"\b(for|while|loop|do)\b(?:\s+await\b)?\s*(\()?", self.shape):
             if m.start() not in tails:
@@ -190,6 +220,25 @@ class Source:
                 if not m.group(2):
                     # for item in items has its own item. With parentheses only a const or let declares one.
                     self.declare(self.repeated[-1])
+
+    def name_body(self, start, body, stop, at=None):
+        """Add the function whose text starts at start, with the name that it is called by when the code shows one.
+
+        at is where the name of a declaration is. The name of a function in an expression is only known inside it.
+        """
+        before = (";" + self.shape[:start])[-300:]
+        self.bodies[body] = Body(body, stop)
+        if at is not None and not re.search(r"(?:[=(,:\[?&|!>+]|\b(?:return|new|typeof|void|await|yield|throw))\s*(?:async\s+)?$", before):
+            name = re.compile(r"\w+").match(self.shape, at).group(0)
+            # Something else calls an exported function, one with a decorator such as @GET("/reports"), and main.
+            outside = re.search(r"(?:\b(?:export|default|pub|public)|@[\w.]+\s*(?:\([^()]*\))?)\s*(?:async\s+)?$", before)
+            self.bodies[body] = Body(body, stop, name, at, bool(outside) or name == "main")
+            return
+        held = re.search(r"(?:(\bexport\s+)?\b(const|let|var)\s+|[;{}]\s*)(\w+)\s*(?::(?:[^;={}(),]|\([^()]*\)|=>)*)?=\s*(?:async\s+)?$", before)
+        # The value can also be what the function returns, as in const kind = function () { ... }().
+        if held and not re.compile(r"\}\s*\(").match(self.shape, stop):
+            at = start - len(before) + held.start(3)
+            self.bodies[body] = Body(body, stop, held.group(3), at, bool(held.group(1)), not held.group(2))
 
     def declare(self, part):
         """Add the variables that are new in each pass through a repeated part."""
@@ -235,8 +284,10 @@ class Source:
 
     def binding(self, name, pos):
         """Where the variable that a name means at pos is declared, or 0 when the code does not declare it."""
-        return max((start for start, stop, hidden, shown in self.scopes.get(name, ())
-                    if start <= pos < stop and not hidden <= pos < shown), default=0)
+        if (name, pos) not in self.bindings:
+            self.bindings[name, pos] = max((start for start, stop, hidden, shown in self.scopes.get(name, ())
+                                            if start <= pos < stop and not hidden <= pos < shown), default=0)
+        return self.bindings[name, pos]
 
     def loop(self, m, tails):
         """The repeated part of the loop whose keyword and opening parenthesis are in m."""
@@ -370,6 +421,93 @@ class Source:
             self.known[name] = [(m.start(), self.end(m.end(), ",;"), m.end()) for m in re.finditer(pattern, self.shape)]
         return self.known[name]
 
+    def around(self, pos, other, named=False):
+        """The innermost function that holds pos but not other, or None. With named only those that are called by a name."""
+        if pos not in self.holders:
+            self.holders[pos] = sorted((b for b in self.bodies.values() if b.start <= pos < b.stop), key=lambda b: -b.start)
+        return next((b for b in self.holders[pos] if not b.start <= other < b.stop and (b.name or not named)), None)
+
+    def calls(self, body):
+        """The (start, end) of every call of a named function. One at the end of the code stands for a call at an unknown time."""
+        if body not in self.known:
+            found, later = [], body.outside or body.name in self.outside
+            own = self.binding(body.name, body.at)
+            for m in re.finditer((r"\b" if body.member else r"(?<![\w.])") + body.name + r"\b", self.shape):
+                at = m.start()
+                if (at in self.declared or body.start <= at < body.stop or re.compile(r"\s*=(?![=>])").match(self.shape, m.end())
+                        or re.search(r"\b(?:const|let|var)\s+$", self.shape[max(0, at - 20):at])):
+                    continue
+                other = self.binding(body.name, at)
+                if other not in (0, own) and not any(start == other and body.at < stop and start <= body.at
+                                                     for start, stop, _, _ in self.scopes[body.name]):
+                    # It is another variable of that name.
+                    continue
+                call = re.compile(r"\s*(?:\?\.|!)?\s*(?:<[^<>()]*>)?\(").match(self.shape, m.end())
+                found.append((at, self.end(call.end()) + 1 if call else m.end()))
+                # What gets the function, as in items.forEach(name), can call it there and later.
+                later = later or not call
+            self.known[body] = found + [(len(self.shape), len(self.shape))] * bool(later)
+        return self.known[body]
+
+    def runs(self, body, pos, seen=frozenset()):
+        """The calls that run a named function, each in code that is not itself in a named function without pos."""
+        found = set()
+        for call in self.calls(body):
+            caller = self.around(call[0], pos, True)
+            if not caller:
+                found.add(call)
+            elif caller not in seen:
+                found |= self.runs(caller, pos, seen | {caller})
+        return found
+
+    def follows(self, body, call, since, seen=frozenset()):
+        """Whether a function can run after a call that is not in it. since is as in exclusive."""
+        if not body.name:
+            return True
+        # Without a call the code does not show when it runs.
+        for pos, _ in self.calls(body) or [(len(self.shape), 0)]:
+            if any(since < r.start <= call[0] < r.stop and r.start <= pos < r.stop for r in self.repeated):
+                return True
+            caller = self.around(pos, call[0])
+            if not caller:
+                if call[1] <= pos and not self.exclusive(*call, pos, since):
+                    return True
+            elif caller not in seen and self.follows(caller, call, since, seen | {caller}):
+                return True
+        return False
+
+    def assigns(self, name, start, body, declared):
+        """Whether the assignment at start in a function is to the variable that is declared there."""
+        own = self.binding(name, start)
+        if own == declared or own >= body.start or declared < body.start:
+            return own == declared
+        if any(first == own and stop <= declared for first, stop, _, _ in self.scopes.get(name, ())):
+            return False
+        # A function can also come before the declaration, when the block of the declaration holds it.
+        depth = lowest = 0
+        for c in self.shape[body.start:declared]:
+            depth += (c in "([{") - (c in ")]}")
+            lowest = min(lowest, depth)
+        return depth == lowest
+
+    def effects(self, name, pos):
+        """The (start, end, range of the value, certain) of every assignment to the variable that a name means at pos.
+
+        An assignment in a function without pos happens where the function is called, so not at all without a call.
+        It is not certain then, as the function can leave it out.
+        """
+        declared, found = self.binding(name, pos), []
+        for start, end, value in self.assignments(name):
+            if declared < start and self.binding(name, start) != declared:
+                continue
+            body = self.around(start, pos, True)
+            if not body:
+                if self.binding(name, start) == declared:
+                    found.append((start, end, (value, end), True))
+            elif self.assigns(name, start, body, declared):
+                found += [(*call, (value, end), False) for call in self.runs(body, pos)]
+        return sorted(found)
+
     def values(self, name, pos):
         """The ranges of the values that a variable can hold at pos, and the (function, index) it is a parameter of."""
         if (name, pos) not in self.known:
@@ -388,14 +526,22 @@ class Source:
         if bound > first:
             owner, first, since = None, bound, bound
         found = []
-        for start, end, value in self.assignments(name):
-            if start < first or end > pos or self.binding(name, start) != declared or self.exclusive(start, end, pos, since):
+        for start, end, value, certain in self.effects(name, pos):
+            if start < first:
                 continue
-            if self.visible(start, pos) and not self.conditional(start):
-                found, owner, since = [(value, end)], None, start
+            body = None if certain else self.around(pos, start)
+            if body:
+                # The function with pos can run after the call wherever it is, unless it assigns a value itself.
+                reached = since < body.start and self.follows(body, (start, end), since)
             else:
+                reached = end <= pos and not self.exclusive(start, end, pos, since)
+            if not reached:
+                continue
+            if certain and self.visible(start, pos) and not self.conditional(start):
+                found, owner, since = [value], None, start
+            elif value not in found:
                 # An assignment that is conditional or in a block that has closed may or may not have run.
-                found.append((value, end))
+                found.append(value)
         # A variable that is declared in a repeated part starts over in each pass, as since is not before the part then.
         for part in self.repeated:
             if since < part.start <= pos < part.stop:
@@ -406,16 +552,16 @@ class Source:
         """The ranges of the values that an earlier pass through a repeated part can leave in a variable at pos."""
         found = []
         # The last clause of a for comes before its body, but runs after it.
-        for start, end, value in sorted(self.assignments(name), key=lambda a: (part.updates(a[0]), a[0])):
+        for start, end, value, certain in sorted(self.effects(name, pos), key=lambda a: (part.updates(a[0]), a[0])):
             updates = part.updates(start)
-            if not part.start <= start < part.stop or (end <= pos and not updates) or self.binding(name, start) != self.binding(name, pos):
+            if not part.start <= start < part.stop or (end <= pos and not updates):
                 continue
             always = start >= part.done or updates or self.visible(start, part.done)
-            if always and not self.skippable(start):
+            if certain and always and not self.skippable(start):
                 # It replaces the earlier ones, except those after which the rest of the pass can be left out.
                 leave = r"\b" + part.leave + r"\b"
                 found = [] if updates else [f for f in found if re.search(leave, self.shape[f[1]:start])]
-            found.append((value, end))
+            found.append(value)
         return found
 
     def enclosed(self, start, end):
@@ -553,6 +699,83 @@ class Source:
                         span = subject, subject_end
             if span:
                 yield m.group(0)[1:-1], span
+
+    def prefixes(self):
+        """The (call, start, end, method, path, name) of every prefix that startsWith or stripPrefix gets.
+
+        call is where the name of the method starts. The string is at start:end, which is the value of the variable
+        with that name when there is one.
+        """
+        call = r"\b(?:startsWith|stripPrefix)\(\s*"
+        literal = QUOTE + "(?:(" + METHODS + r") )?([^\"'\x60\s]+)" + QUOTE
+        for m in re.finditer(call + "(?=" + QUOTE + ")", self.code):
+            held = re.compile(literal).match(self.code, m.end())
+            if held:
+                yield m.start(), *held.span(), held.group(1) or "", held.group(2), None
+        for m in re.finditer(call + r"(\w+)\s*\)", self.shape):
+            if self.code[m.start():m.end()] != m.group(0):
+                continue
+            for start, end in self.values(m.group(1), m.start(1))[0]:
+                held = re.compile(r"\s*" + literal + r"\s*").fullmatch(self.code, start, end)
+                if held:
+                    yield m.start(), start, end, held.group(1) or "", held.group(2), m.group(1)
+
+    def relative_prefixes(self):
+        """The (path, range of the value) of every check for a prefix that can be a path without a leading slash."""
+        for call, _, _, method, p, _ in self.prefixes():
+            subject = self.operand_before(len(re.sub(r"\??\.$", "", self.shape[:call])))
+            if method or not re.match("[a-z]", p) or self.shape[call - 1:call] != "." or not subject:
+                continue
+            end = self.end(self.shape.index("(", call) + 1) + 1
+            # What is compared below a prefix that is only removed has routes of its own.
+            if self.shape.startswith("startsWith", call) or self.tested(subject[0], end) or self.unchanged(subject, end):
+                yield p, subject
+
+    def tested(self, start, end):
+        """Whether the value at start:end decides a condition as it is."""
+        while True:
+            before, after = self.shape[:start].rstrip(), self.shape[end:end + 80].lstrip()
+            if before[-1:] == "!" or re.match(r"&&|\|\||\?(?![.?])", after):
+                return True
+            if after[:1] != ")":
+                return False
+            if before[-2:] in ("&&", "||"):
+                # The last part of a condition decides it together with the parts before it.
+                depth = 0
+                while start and depth >= 0:
+                    start -= 1
+                    depth += (self.shape[start] in ")]}") - (self.shape[start] in "([{")
+                before = self.shape[:start + 1]
+            if before[-1:] != "(":
+                return False
+            before = before[:-1].rstrip()
+            if re.search(r"(?<![\w.])(?:if|while)$", before[-6:]):
+                return True
+            if re.search(r"[\w.)\]]$", before) and not re.search(r"(?<![\w.])(?:" + NOT_CALLED + r")$", before[-12:]):
+                return False
+            start, end = len(before), self.end(end) + 1
+
+    def unchanged(self, subject, end):
+        """Whether the value from subject to end, in which a prefix was removed, is compared with the subject to see if it had one."""
+        def bare(span):
+            text = self.code[slice(*span)].strip()
+            while text.startswith("(") and text.endswith(")"):
+                text = text[1:-1].strip()
+            return text
+
+        text, removed = bare(subject), bare((subject[0], end))
+        for m in re.finditer(r"[!=]==?", self.shape):
+            sides = self.operand_before(m.start()), self.operand_after(m.end())
+            for one, other in (sides, sides[::-1]):
+                if not one or not other or bare(other) != text:
+                    continue
+                if one[0] <= subject[0] and end <= one[1] and bare(one) == removed:
+                    return True
+                # The rest can be in a variable, as in const below = rest.stripPrefix("in/"); below !== rest.
+                if re.fullmatch(r"\w+", bare(one)) and any(
+                        a <= subject[0] and end <= b and bare((a, b)) == removed for a, b in self.values(bare(one), one[0])[0]):
+                    return True
+        return False
 
     def is_rest(self, span):
         """Whether the value is the variable rest, which holds a remainder even when the code does not show its prefix."""
@@ -812,8 +1035,12 @@ def blasto_routes(text):
 
 
 def remainder_routes(sources, source):
-    """List (path, mounts) for every relative path that is compared with what remains of a path after its prefix."""
+    """List (path, mounts) for every relative path that is compared with what remains of a path after its prefix.
+
+    A path that ends with * is a prefix that the remainder is checked for.
+    """
     found = [(p, mounts_of(remainder_mounts, sources, source, span)) for p, span in source.relative() if not source.is_rest(span)]
+    found += [(p + "*", mounts_of(remainder_mounts, sources, source, span)) for p, span in source.relative_prefixes()]
     return [(p, mounts) for p, mounts in found if mounts]
 
 
@@ -825,29 +1052,17 @@ def blasto_table(sources, source):
     name = r"(?:\w+\.)*(?:pathname|path)\b"
 
     # Prefix guards are not routes themselves. Take them out before reading whole literals.
-    def prefix(m, start, end, call):
-        method, p = m.group(1) or "", m.group(2)
+    for call, start, end, method, p, variable in source.prefixes():
         if p.startswith("/") and p != "/":
             # Below a prefix that was already removed it is not a root of its own.
             found.extend((method, full + "*", None) for full in sorted(guard_mounts(sources, source, call, p)))
         elif method and p != "/":
-            found.append((method, p + "*", source.compared(start, end)))
-        # Keep the length, so that positions still match the source.
-        return " " * len(m.group(0))
-
-    call = r"\b(?:startsWith|stripPrefix)\(\s*"
-    literal = QUOTE + "(?:(" + METHODS + r") )?([^\"'\x60\s]+)" + QUOTE
-    code = re.sub(call + literal, lambda m: prefix(m, m.start(2) - len(m.group(1) and m.group(1) + " " or "") - 1, m.end(), m.start()), code)
-    # The prefix can also be in a variable. Its string stays a route when the variable is compared as a whole too.
-    for m in re.finditer(call + r"(\w+)\s*\)", source.shape):
-        if source.code[m.start():m.end()] != m.group(0):
-            continue
-        for start, end in source.values(m.group(1), m.start(1))[0]:
-            held = re.fullmatch(r"\s*" + literal + r"\s*", source.code[start:end])
-            if held:
-                blank = prefix(held, *m.span(1), m.start())
-                if not source.equated(m.group(1), (start, end)):
-                    code = code[:start] + blank + code[end:]
+            at = (start, end) if variable is None else (source.shape.index("(", call) + 1, source.end(source.shape.index("(", call) + 1))
+            found.append((method, p + "*", source.compared(*at)))
+        # One without a method and a leading slash is in remainder_routes. The string of a variable stays a route when
+        # the variable is compared as a whole too. Keep the length, so that positions still match the source.
+        if variable is None or not source.equated(variable, (start, end)):
+            code = code[:start] + " " * (end - start) + code[end:]
     for m in re.finditer(QUOTE + "(" + METHODS + r") (/?[^\"'\x60\s]+|/)" + QUOTE, code):
         found.append((m.group(1), m.group(2), source.compared(m.start(), m.end())))
     for m in re.finditer(r"@(" + METHODS + r")\(\s*" + QUOTE + path + QUOTE, code, re.I):
@@ -898,7 +1113,11 @@ def route_key(method, p):
 
 def blasto_sources(root):
     """Map each .blasto file to its source."""
-    return {str(file.relative_to(root)): Source(read(file) or "") for file in walk(root) if file.suffix == ".blasto"}
+    files = {str(file.relative_to(root)): Source(read(file) or "") for file in walk(root) if file.suffix == ".blasto"}
+    called = {rel: set(re.findall(r"(?<![\w.])(\w+)\s*\(", source.shape)) - {f[0] for f in source.functions} for rel, source in files.items()}
+    for rel, source in files.items():
+        source.outside = set().union(*(names for other, names in called.items() if other != rel))
+    return files
 
 
 def relative_routes(root, mounts):
