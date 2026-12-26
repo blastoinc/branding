@@ -39,6 +39,37 @@ class BlastoRoutes(unittest.TestCase):
         source = 'match (path) { "/api/a" => one(), "/b" | "/c" => two(), _ => none() }'
         self.assertEqual(found(source), {"/api/a", "/b", "/c"})
 
+    def test_parenthesized_absolute_path_is_the_same_as_a_bare_one(self):
+        checks = [
+            "if (path === TEXT) {}", "if (TEXT === path) {}", "if (path == TEXT) {}", "if (TEXT == path) {}",
+            "if (url.pathname === TEXT) {}", "if (TEXT === url.pathname) {}", "if ((path === TEXT)) {}", "if (!(TEXT === path)) {}",
+            "if (ready && TEXT === path || done) {}", "list.push(path === TEXT);", "list.push(TEXT === path);",
+            "const hit = () => TEXT === path;", "function hit() { return TEXT === path; }", "function hit() { return path === TEXT; }",
+            "match (path) { TEXT => one(), _ => none() }", "match (path) { _ => none(), TEXT => one() }",
+        ]
+        for check in checks:
+            for text in ['"/reports"', '("/reports")', "('/reports')", '( "/reports" )', '(("/reports"))', '( ( "/reports" ) )',
+                         '(\n"/reports"\n)', '(/* first */ "/reports")']:
+                with self.subTest(check, text=text):
+                    self.assertEqual(found(check.replace("TEXT", text)), {"/reports"})
+        for arm in ['("/b") | "/c"', '"/b" | ("/c")', '("/b") | ("/c")', '(("/b")) | ( "/c" )']:
+            with self.subTest(arm):
+                self.assertEqual(found(f'match (path) {{ ("/a") => one(), {arm} => two(), _ => none() }}'), {"/a", "/b", "/c"})
+        # No space is needed after a keyword, and what is not a route without parentheses is not one with them.
+        self.assertEqual(found('function hit() { return("/reports") === path; }'), {"/reports"})
+        for check in ['path === ("/")', '("/") === path', 'path !== ("/reports")', 'name === ("/reports")', '("/reports") === name']:
+            with self.subTest(check):
+                self.assertEqual(found(f"if ({check}) {{}}"), set())
+
+    def test_absolute_path_in_a_call_or_expression_is_not_compared(self):
+        for check in ['clean("/reports") === path', 'clean ("/reports") === path', 'clean(("/reports")) === path',
+                      'pick<string>("/reports") === path', 'list[0]("/reports") === path', '(base + "/reports") === path',
+                      'path === ("/reports" + id)', 'path === (("/reports") + id)']:
+            with self.subTest(check):
+                self.assertEqual(found(f"if ({check}) {{}}"), set())
+        # The default of a parameter is not the pattern of a match arm.
+        self.assertEqual(found('const open = (target = "/reports") => go(target);'), set())
+
     def test_prefixes(self):
         source = '''
             if (path.startsWith("/api/v1/files/")) {}
@@ -768,6 +799,180 @@ class Enforcement(unittest.TestCase):
         self.assertIn('log("/* no comment */ // here");', source.code)
         self.assertEqual([m.start() for m in coverage.re.finditer(r"[;(]", source.shape)],
                          [m.start() for m in coverage.re.finditer(r"[;(]", source.code)])
+
+    def passes_only_under(self, source, route, mount, unused):
+        """Check that the route needs an entry under its own mount, and that one under the other mount does not count."""
+        path = route.rpartition(" ")[2]
+        self.write("blasto/routes.blasto", source)
+        self.spec(mount + path, unused + "audit")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.spec(mount + "audit", unused + path)
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn(f"error: {route} (blasto/routes.blasto) is not listed in the BlastoSpec under {mount}.", output)
+        self.assertEqual(output.count("error:"), 1, output)
+
+    def test_value_ends_where_the_next_variable_is_declared(self):
+        source = 'const rest = path.stripPrefix("/api/a/"), other = path.stripPrefix("/api/b/"); if (rest === "one") {}'
+        cases = [
+            (source, "/api/a/", "/api/b/"),
+            (source.replace("rest", "tail"), "/api/a/", "/api/b/"),
+            # The second variable has its own value.
+            (source.replace("if (rest", "if (other"), "/api/b/", "/api/a/"),
+        ]
+        for source, mount, unused in cases:
+            with self.subTest(source):
+                self.passes_only_under(source, "one", mount, unused)
+
+    def test_only_a_separating_comma_ends_a_value(self):
+        a, b = "/api/a/", "/api/b/"
+        first, second = 'path.stripPrefix("/api/a/")', 'path.stripPrefix("/api/b/")'
+        cases = {
+            "const rest = FIRST, other = SECOND; CHECK": {a},
+            "const other = SECOND, rest = FIRST; CHECK": {a},
+            "let rest: string = FIRST, other: string = SECOND; CHECK": {a},
+            "let rest = FIRST; let kind = 1, other = SECOND; CHECK": {a},
+            "let rest = FIRST; rest = SECOND, log(FIRST); CHECK": {b},
+            "const rest = FIRST, hit = rest === \"one\", other = SECOND;": {a},
+            # These commas are part of the value.
+            'const rest = pick("x,y", [1, 2], { a: 1, b: 2 }, FIRST), other = SECOND; CHECK': {a},
+            "const rest = pick(`x, ${kind}, y`, FIRST), other = SECOND; CHECK": {a},
+            "const rest = [kind, FIRST][1], other = SECOND; CHECK": {a},
+            "const rest = pick<string, Map<string, number>>(FIRST), other = SECOND; CHECK": {a},
+            "const rest = pick(kind, FIRST, SECOND); CHECK": {a, b},
+            'const rest = match (kind) { "x" => FIRST, _ => SECOND }, other = 1; CHECK': {a, b},
+            "const rest: Map<string, string> = FIRST, other: [string, string] = SECOND; CHECK": {a},
+            "const rest: [string, string] = FIRST, other = SECOND; CHECK": {a},
+            # The statement goes on after the value, also when an else follows it.
+            "let rest = FIRST; if (v1) rest = SECOND, log(); else if (rest === \"one\") {}": {a},
+            "let rest = FIRST; if (v1) rest = SECOND, log(); CHECK": {a, b},
+            "let rest = FIRST; for (let i = 0; i < 3; rest = SECOND, i += 1) { CHECK }": {a, b},
+        }
+        for source, mounts in cases.items():
+            with self.subTest(source):
+                source = source.replace("FIRST", first).replace("SECOND", second).replace("CHECK", 'if (rest === "one") {}')
+                self.assertEqual(self.mounted(source), {("one", mount) for mount in mounts})
+        # The type of a variable without a value ends there as well.
+        source = f'let tail: string, other = {second}; tail = {first}; if (v1) {{ log(); }} if (tail === "one") {{}}'
+        self.assertEqual(self.mounted(source), {("one", a)})
+        source = f'let rest: string, other = {second}; if (v1) {{ rest = {first}; }} if (rest === "one") {{}}'
+        self.assertEqual(self.mounted(source), {("one", a)})
+        # So does the value of a prefix.
+        source = 'const base = "/api/a/", kind = "x"; const tail = path.stripPrefix(base); if (tail === "one") {}'
+        self.assertEqual(self.mounted(source), {("one", a)})
+
+    def test_method_qualified_comparison_uses_the_whole_operand(self):
+        start = 'if (path.startsWith("/api/b/")) {} const tail = path.stripPrefix("/api/a/"); const key = method + " " + tail; '
+        operands = [
+            "key", "key.trim()", "key.trim().toString()", "key?.trim()", "key!", "(key)", "((key))", "(key.trim())", "(key).trim()",
+            'key.split("?")[0]', "clean(key)", "clean(method, key)",
+            'method + " " + tail', 'method + " " + tail.trim()', '(method + " " + tail)', '(method + " " + tail).trim()',
+            'method + (" " + tail)', 'method + " " + tail + ""', "`${method} ${tail}`", "`${method} ${tail}`.trim()", "(`${method} ${tail}`)",
+            'method + " " + path.stripPrefix("/api/a/")',
+        ]
+        for operand in operands:
+            for check in ['OPERAND === "GET one"', '"GET one" === OPERAND', 'OPERAND == ("GET one")', '("GET one") !== OPERAND',
+                          'ready && OPERAND === "GET one" || done', 'ready && "GET one" === OPERAND || done', '["GET one"].includes(OPERAND)',
+                          'list.push(OPERAND === "GET one")', 'list.push("GET one" === OPERAND)']:
+                with self.subTest(operand, check=check):
+                    source = start + "if (" + check.replace("OPERAND", operand) + ") {}"
+                    self.assertEqual(self.mounted(source), {("GET one", "/api/a/")})
+
+    def test_method_qualified_comparison_needs_the_entry_of_its_mount(self):
+        start = 'if (path.startsWith("/api/b/")) {} const tail = path.stripPrefix("/api/a/"); const key = method + " " + tail; '
+        for check in ['key.trim() === "GET one"', '"GET one" === key.trim()', '(key) === "GET one"', '"GET one" === (key)',
+                      '"GET one" === method + " " + tail']:
+            with self.subTest(check):
+                self.passes_only_under(start + f"if ({check}) {{}}", "GET one", "/api/a/", "/api/b/")
+
+    def test_method_qualified_prefix_uses_the_whole_operand(self):
+        start = 'if (path.startsWith("/api/b/")) {} const tail = path.stripPrefix("/api/a/"); const key = method + " " + tail; '
+        for operand in ["key", "key.trim()", "(key)", '(method + " " + tail)', "`${method} ${tail}`"]:
+            with self.subTest(operand):
+                self.assertEqual(self.mounted(start + f'if ({operand}.startsWith("GET files/")) {{}}'), {("GET files/*", "/api/a/")})
+
+    def test_method_qualified_operand_ends_at_the_comparison(self):
+        # What is next to the comparison does not belong to it.
+        start = 'const left = path.stripPrefix("/api/a/"); const right = path.stripPrefix("/api/b/"); '
+        for check in ['method + " " + left.trim() === "GET one" || "GET two" === method + " " + right.trim()',
+                      '"GET one" === method + " " + left.trim() && method + " " + right.trim() !== "GET two"',
+                      'pick(right, (method + " " + left) === "GET one", "GET two" === (method + " " + right), left)']:
+            with self.subTest(check):
+                self.assertEqual(self.mounted(start + f"if ({check}) {{}}"), {("GET one", "/api/a/"), ("GET two", "/api/b/")})
+        # A mount that the code does not show is still unclear.
+        self.assertEqual(self.mounted(start + 'if (key.trim() === "GET one") {}'), {("GET one", "")})
+
+    def test_parenthesized_string_needs_the_entry_of_its_mount(self):
+        for name in ["tail", "rest"]:
+            start = f'if (path.startsWith("/api/b/")) {{}} const {name} = path.stripPrefix("/api/a/"); '
+            for check in ['NAME === ("one")', '("one") === NAME', 'NAME === (("one"))', '(("one")) === NAME']:
+                with self.subTest(check, name=name):
+                    self.passes_only_under(start + "if (" + check.replace("NAME", name) + ") {}", "one", "/api/a/", "/api/b/")
+
+    def test_parenthesized_string_is_the_same_as_a_bare_one(self):
+        start = 'const NAME = path.stripPrefix("/api/a/"); '
+        checks = [
+            "if (NAME === TEXT) {}", "if (TEXT === NAME) {}", "if (NAME == TEXT) {}", "if (TEXT !== NAME) {}", "if ((NAME) === TEXT) {}",
+            "if (TEXT === (NAME.trim())) {}", "if ((NAME === TEXT)) {}", "if ((TEXT === NAME)) {}", "if (!(TEXT === NAME)) {}",
+            "if (ready && TEXT === NAME || done) {}", "list.push(NAME === TEXT);", "list.push(TEXT === NAME);",
+            "const hit = () => TEXT === NAME;", "const hit = () => { return TEXT === NAME; };", "const hit = () => { return NAME === TEXT; };",
+            "if ([TEXT].includes(NAME)) {}", 'if (["", TEXT, ""].includes(NAME)) {}',
+            'match (NAME) { TEXT => send("hello"), _ => none() }', 'match (NAME) { "" | TEXT => send("hello"), _ => none() }',
+        ]
+        for name in ["tail", "rest"]:
+            for check in checks:
+                for text in ['"one"', '("one")', "('one')", '( "one" )', '(("one"))', '( ( "one" ) )', '(\n"one"\n)', '(/* first */ "one")']:
+                    with self.subTest(check, name=name, text=text):
+                        source = (start + check).replace("NAME", name).replace("TEXT", text)
+                        self.assertEqual(self.mounted(source), {("one", "/api/a/")})
+        # No space is needed after a keyword.
+        source = 'function hit() { const tail = path.stripPrefix("/api/a/"); return("one") === tail; }'
+        self.assertEqual(self.mounted(source), {("one", "/api/a/")})
+
+    def test_parenthesized_method_qualified_string_is_the_same_as_a_bare_one(self):
+        start = 'if (path.startsWith("/api/b/")) {} const tail = path.stripPrefix("/api/a/"); const key = method + " " + tail; '
+        checks = ["[TEXT].includes(key)", '["GET /x", TEXT].includes(key)', '[TEXT, ("GET /x")].includes(key)', "[TEXT].includes((key))",
+                  '[TEXT].includes(method + " " + tail)', "[TEXT].includes(`${method} ${tail}`)", "key.equals(TEXT)"]
+        for check in checks:
+            for text in ['"GET one"', '("GET one")', "('GET one')", '( "GET one" )', '(("GET one"))', '(\n"GET one"\n)']:
+                with self.subTest(check, text=text):
+                    self.assertEqual(self.mounted(start + "if (" + check.replace("TEXT", text) + ") {}"), {("GET one", "/api/a/")})
+        # A list of what calls return does not hold the string itself.
+        self.assertEqual(self.mounted(start + 'if ([clean("GET one")].includes(key)) {}'), {("GET one", "")})
+
+    def test_parenthesized_method_qualified_string_needs_the_entry_of_its_mount(self):
+        start = 'if (path.startsWith("/api/b/")) {} const tail = path.stripPrefix("/api/a/"); const key = method + " " + tail; '
+        for check in ['["GET one"].includes(key)', '[("GET one")].includes(key)', '[(("GET one"))].includes(key)']:
+            with self.subTest(check):
+                self.passes_only_under(start + f"if ({check}) {{}}", "GET one", "/api/a/", "/api/b/")
+
+    def test_parenthesized_absolute_path_needs_a_spec_entry(self):
+        cases = {
+            "routes.blasto": ['if (path === ("/reports")) {}', 'if (("/reports") === path) {}', 'match (path) { ("/reports") => one() }'],
+            # Other languages only count API paths.
+            "routes.js": ['if (path === ("/api/reports")) {}', "if (url.pathname === ( ('/api/reports') )) {}"],
+        }
+        for name, sources in cases.items():
+            for source in sources:
+                with self.subTest(source, name=name):
+                    route = "/api/reports" if "/api/" in source else "/reports"
+                    self.write(name, source)
+                    self.spec("/api/other")
+                    code, output = self.check()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn(f"error: {route} ({name}) is not listed", output)
+                    self.spec("/api/other", route)
+                    code, output = self.check()
+                    self.assertEqual(code, 0, output)
+            (self.root / name).unlink()
+
+    def test_string_in_a_call_is_not_compared(self):
+        start = 'const tail = path.stripPrefix("/api/a/"); '
+        for call in ['clean("one")', 'clean ("one")', 'clean(("one"))', 'text.match("one")', 'text.match ("one")', 'pick<string>("one")',
+                     'clean?.("one")', 'clean!("one")', 'list[0]("one")', 'make()("one")', '("one").length', '(("one").length)']:
+            with self.subTest(call):
+                self.assertEqual(self.mounted(start + f"if ({call} === tail) {{}}"), set())
 
     def test_missing_spec_or_pointer_fails(self):
         self.write("AGENTS.md", "No pointer.")

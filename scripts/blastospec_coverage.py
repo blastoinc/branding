@@ -158,6 +158,11 @@ class Source:
         self.code = blasto_code(text)
         # The same text with strings blanked out, except for the names they interpolate.
         self.shape = re.sub(STRING, self.blank, self.code, flags=re.S)
+        # Where each string starts, by where it ends.
+        self.strings = {m.end(): m.start() for m in re.finditer(STRING, self.code, flags=re.S)}
+        # The commas between type arguments, as in pick<string, number>(value). They separate nothing else.
+        self.typed = {i for m in re.finditer(r"\w<[^<>()=;]*(?:<[^<>()=;]*>[^<>()=;]*)*>(?=\()", self.shape)
+                      for i in range(*m.span()) if self.shape[i] == ","}
         self.functions = []
         # Where the name of each declaration starts, which looks like a call otherwise.
         self.declared = set()
@@ -268,7 +273,7 @@ class Source:
         depth = 0
         for i in range(start, len(self.shape)):
             c = self.shape[i]
-            if depth == 0 and (c in stops or c in ")]}"):
+            if depth == 0 and (c in stops and i not in self.typed or c in ")]}"):
                 return i
             depth += (c in "([{") - (c in ")]}")
         return len(self.shape)
@@ -347,7 +352,8 @@ class Source:
                 arms = self.arguments(body)
                 if [a <= start < b for a, b in arms] != [a <= pos < b for a, b in arms]:
                     return True
-        # Go outwards through the blocks that have closed before pos.
+        # Go outwards through the blocks that have closed before pos, from the end of the whole statement.
+        end = self.end(end, ";")
         while end < pos:
             other = re.match(r"[;}]\s*else\b", self.shape[end:])
             if other and end + other.end() <= pos < self.else_end(end + other.end()):
@@ -358,8 +364,10 @@ class Source:
     def assignments(self, name):
         """The (start, end of the value, start of the value) of every assignment to a variable of that name."""
         if name not in self.known:
-            pattern = r"(?:\b(?:const|let|var)\s+)?(?<![\w.])" + name + r"\b(?:\s*:[^=;(){}]*)?\s*=(?![=>])"
-            self.known[name] = [(m.start(), self.end(m.end(), ";"), m.end()) for m in re.finditer(pattern, self.shape)]
+            # A comma ends the type and the value, as the next variable of the declaration follows it. Brackets can hold others.
+            kind = r"(?:[^=;(){}<>\[\],]|<(?:[^=;(){}<>]|<[^=;(){}<>]*>)*>|\[[^=;(){}\[\]]*\])*"
+            pattern = r"(?:\b(?:const|let|var)\s+)?(?<![\w.])" + name + r"\b(?:\s*:" + kind + r")?\s*=(?![=>])"
+            self.known[name] = [(m.start(), self.end(m.end(), ",;"), m.end()) for m in re.finditer(pattern, self.shape)]
         return self.known[name]
 
     def values(self, name, pos):
@@ -410,15 +418,35 @@ class Source:
             found.append((value, end))
         return found
 
+    def enclosed(self, start, end):
+        """The range of the string at start:end together with the parentheses that hold only this string, as in (("one"))."""
+        while True:
+            before, close = self.code[:start].rstrip(), re.compile(r"\s*\)").match(self.code, end)
+            if before[-1:] != "(" or not close:
+                return start, end
+            before = before[:-1]
+            # The parentheses of a call hold an argument, as in name("one"), pick<string>("one") or list[0]("one").
+            called = before[-1:] in (")", "]") or re.search(r"[\w.!]$|(?<!=)>$", before.rstrip()[-2:])
+            if called and not re.search(r"(?<![\w.])(?:" + NOT_CALLED + r")$", before.rstrip()[-12:]):
+                return start, end
+            start, end = len(before), close.end()
+
     def compared(self, start, end):
         """The range of the value that the string at start:end is compared with."""
-        before = re.search(r"(\w+)\s*[!=]==?\s*$", self.shape[:start]) or re.search(r"(\w+)\.\w+\(\s*$", self.shape[:start])
-        after = re.match(r"\s*[!=]==?\s*(\w+)", self.shape[end:])
-        if before:
-            return before.span(1)
+        first, last = self.enclosed(start, end)
+        before = self.code[:first].rstrip()
+        equals, after = re.search(r"[!=]==?$", before[-3:]), re.compile(r"\s*[!=]==?").match(self.code, last)
+        if equals:
+            return self.joined_before(len(before) - len(equals.group(0)))
         if after:
-            return end + after.start(1), end + after.end(1)
-        close = self.end(end)
+            return self.joined_after(after.end())
+        called = re.search(r"\??\.\w+\(\s*$", self.code[:first])
+        if called:
+            subject = self.operand_before(called.start())
+            # The method can also be called on a string, such as `${method} ${tail}`.
+            first = subject[0] if subject else called.start()
+            return self.strings.get(first, first), called.start()
+        close = self.end(last)
         listed_in = re.match(r"\]\s*\.includes\(", self.shape[close:])
         if listed_in:
             return close + listed_in.end(), self.end(close + listed_in.end())
@@ -466,12 +494,47 @@ class Source:
                 return (start, end) if start < end else None
             end = self.end(more.end()) + 1 if more.group(0) in "([" else more.end()
 
+    def joined_before(self, end):
+        """The range of the operands that end at end and are joined with +, such as method + " " + tail."""
+        start = end = len(self.code[:end].rstrip())
+        while True:
+            if start not in self.strings:
+                part = self.operand_before(start)
+                if not part:
+                    break
+                start = part[0]
+            # Either the operand is a string, or its methods can be called on one.
+            start = self.strings.get(start, start)
+            before = self.code[:start].rstrip()
+            if before[-1:] != "+":
+                break
+            start = len(before[:-1].rstrip())
+        return (start, end) if start < end else None
+
+    def joined_after(self, start):
+        """The range of the operands that start at start and are joined with +, such as method + " " + tail."""
+        end = start
+        while True:
+            end = re.compile(r"\s*(?:await\s+)?").match(self.code, end).end()
+            text = re.compile(STRING, re.S).match(self.code, end)
+            if text:
+                end = text.end()
+                method = re.compile(r"\s*\??\.\s*(?=\w)").match(self.code, end)
+                part = self.operand_after(method.end()) if method else None
+            else:
+                part = self.operand_after(end)
+            end = part[1] if part else end
+            more = re.compile(r"\s*\+").match(self.code, end)
+            if not more:
+                return (start, end) if start < end else None
+            end = more.end()
+
     def relative(self):
         """The (path, range of the value) of every comparison with a string that can be a path without a leading slash."""
         for m in re.finditer(STRING, self.code, flags=re.S):
             if not re.fullmatch(r"[a-z][\w:/{}.-]*", m.group(0)[1:-1]):
                 continue
-            start, end = m.span()
+            start, end = self.enclosed(*m.span())
             before, after = self.shape[:start].rstrip(), re.compile(r"\s*[!=]==?").match(self.shape, end)
             equals = re.search(r"[!=]==?$", before[-3:])
             span = None
@@ -793,9 +856,13 @@ def blasto_table(sources, source):
     for m in re.finditer(QUOTE + r"(/(?:api|v1)/[^\"'\x60\s]*)" + QUOTE, code):
         found.append(("", m.group(1), None))
     # Other paths need a path comparison or a match arm. A lone "/" there checks for an empty path.
-    for pattern in [name + r"\s*===?\s*" + QUOTE + path + QUOTE, QUOTE + path + QUOTE + r"\s*===?\s*" + name,
-                    QUOTE + path + QUOTE + r"(?=\s*(?:\|[^=;{}]*)?=>)"]:
-        found += [("", m.group(1), None) for m in re.finditer(pattern, code) if m.group(1) != "/"]
+    for pattern in [name + r"\s*===?[\s(]*" + QUOTE + path + QUOTE, QUOTE + path + QUOTE + r"[\s)]*===?\s*" + name,
+                    QUOTE + path + QUOTE + r"[\s)]*(?=(?:\|[^=;{}]*)?=>)"]:
+        for m in re.finditer(pattern, code):
+            start, end = source.enclosed(m.start(1) - 1, m.end(1) + 1)
+            # Parentheses that hold more than the path make it a part of another value, as in clean("/reports") === path.
+            if m.group(1) != "/" and "(" not in code[m.start():start] and ")" not in code[end:m.end()]:
+                found.append(("", m.group(1), None))
     # rest is what remains of a path after its prefix. record(rest, groups, actions) splits group/id/action.
     # record(rest.stripPrefix("billing/"), ...) removes one more prefix, which is part of the group's path.
     # An action keeps that prefix and the groups of its record, as in billing/products|deals/{}/refund.
@@ -879,8 +946,9 @@ def code_routes(root):
 
         for m in re.finditer(QUOTE + "(" + METHODS + r") (/(?:api|v1)/[^\"'\x60\s]*)", text):
             add(m.group(1), m.group(2))
-        for m in re.finditer(r"(?:pathname|path|url\.pathname)\s*===?\s*[\"'](/(?:api|v1)/[^\"']*)[\"']", text):
-            add("", m.group(1))
+        # The path can be in parentheses that hold nothing else.
+        for m in re.finditer(r"(?:pathname|path|url\.pathname)\s*===?\s*(\([\s(]*)?[\"'](/(?:api|v1)/[^\"']*)[\"'](?(1)\s*\))", text):
+            add("", m.group(2))
         if dart:
             pattern = r"(?:request|_call|_list)\(\s*(['\"])(/[A-Za-z](?:[^'\"$]|" + INTERP + r")*)\1([^)]*)"
             for m in re.finditer(pattern, text):
