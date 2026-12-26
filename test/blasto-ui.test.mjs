@@ -579,6 +579,22 @@ test("markdown: fenced code", () => {
   ]);
 });
 
+test("markdown: a fence indented by four or more columns is not a fence", () => {
+  const code = (text) => `<pre tabindex="0"><code>${text}</code></pre>`;
+  rendersAs([
+    ["```\na\n    ```\nb\n```\nafter", code("a\n    ```\nb\n") + "<p>after</p>"], // stays literal code
+    ["```\na\n\t```\nb\n```\nafter", code("a\n\t```\nb\n") + "<p>after</p>"], ["~~~\n     ~~~\n~~~", code("     ~~~\n")],
+    ["```\na\n   ```\nafter", code("a\n") + "<p>after</p>"], ["   ```\n   a\n```\nafter", code("a\n") + "<p>after</p>"], // up to three still counts
+    ["a\n    ```\nb\n\nc", "<p>a\n```\nb</p><p>c</p>"], ["    ```\n\nafter", "<p>```</p><p>after</p>"], // cannot open one either
+    ["100. a\n    ```\n\nafter", '<ol start="100"><li>a\n```</li></ol><p>after</p>'], ["> a\n    ```\n\nafter", "<blockquote><p>a\n```</p></blockquote><p>after</p>"],
+    ["> ```\n>     ```\n> b\n> ```\n\nafter", "<blockquote>" + code("    ```\nb\n") + "</blockquote><p>after</p>"],
+    // In a list, indentation counts from the item's own text.
+    ["- a\n  ```\n      ```\n  b\n  ```\n- c", "<ul><li>a" + code("    ```\nb\n") + "</li><li>c</li></ul>"],
+    ["- a\n  - b\n    - c\n      ```\n      x\n      ```\n- d", "<ul><li>a<ul><li>b<ul><li>c" + code("x\n") + "</li></ul></li></ul></li><li>d</li></ul>"],
+    ["- a\n  - b\n    - c\n      ```\n      x\nafter", "<ul><li>a<ul><li>b<ul><li>c" + code("x\n") + "</li></ul></li></ul></li></ul><p>after</p>"],
+  ]);
+});
+
 test("markdown: pipe tables", () => {
   const table = (head, body = "") => `<div class="blasto-md-table" tabindex="0"><table><thead><tr>${head}</tr></thead>${body && `<tbody>${body}</tbody>`}</table></div>`;
   rendersAs([

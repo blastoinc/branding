@@ -1021,23 +1021,38 @@
       offset: indent + mark.length + (isBlank(rest) || gap > 4 ? 1 : gap), text: rest.trim() ? rest.replace(/^[ \t]+/, "") : ""
     };
   }
+  function fenceMatch(line) { // four or more columns of indentation make a fence plain text
+    return indentOf(line) < 4 ? MD_FENCE.exec(line.trim()) : null;
+  }
   function fenceAfter(line, fence) { // the code fence still open after this line, or null
-    var match = MD_FENCE.exec(line.trim());
+    var match = fenceMatch(line);
     if (!match) return fence;
     var marks = match[1] || match[3];
     if (!fence) return marks;
     return marks[0] === fence[0] && marks.length >= fence.length && !(match[2] || match[4]) ? null : fence;
   }
+  /** Follows the open code fence through the lines of a list item or quote, measuring indentation from the nested list item it is in. */
+  function fenceTracker() {
+    var fence = null, offset = 0;
+    return function (line) {
+      var marker = fence ? null : listMarker(line);
+      if (marker) offset = marker.offset;
+      else if (!fence && !isBlank(line)) offset = Math.min(offset, indentOf(line));
+      return (fence = fenceAfter(marker ? marker.text : dedent(line, offset), fence));
+    };
+  }
   function startsBlock(line) { // can interrupt a paragraph
+    if (fenceMatch(line)) return true;
     line = line.trim();
-    if (line[0] === ">" || MD_FENCE.test(line) || MD_HEADING.test(line) || isRule(line)) return true;
+    if (line[0] === ">" || MD_HEADING.test(line) || isRule(line)) return true;
     var marker = listMarker(line);
     return !!marker && !!marker.text && (!marker.ordered || marker.start === 1);
   }
   /** A line without its > or indentation still belongs to the paragraph above it. */
   function continuesParagraph(previous, line) {
+    if (fenceMatch(previous)) return false;
     previous = previous.trim();
-    return !!previous && previous[0] !== "|" && !MD_FENCE.test(previous) && !MD_HEADING.test(previous) && !isRule(previous) &&
+    return !!previous && previous[0] !== "|" && !MD_HEADING.test(previous) && !isRule(previous) &&
       !startsBlock(line) && !listMarker(line);
   }
 
@@ -1091,12 +1106,12 @@
     var html = "", i = 0;
 
     function quote() {
-      var body = [], fence = null;
+      var body = [], fence = null, track = fenceTracker();
       for (; i < lines.length; i++) {
-        var line = lines[i].trim();
-        if (line[0] === ">") line = lines[i].replace(/^[ \t]*>[ \t]?/, "");
+        var line = lines[i];
+        if (line.trim()[0] === ">") line = line.replace(/^[ \t]*>[ \t]?/, "");
         else if (fence || !continuesParagraph(body[body.length - 1], line)) break;
-        fence = fenceAfter(line, fence);
+        fence = track(line);
         body.push(line);
       }
       return "<blockquote>" + renderBlocks(body, depth + 1) + "</blockquote>";
@@ -1106,7 +1121,7 @@
       var items = [], loose = false, gap = false, marker = first;
       while (marker && marker.type === first.type) {
         if (gap) loose = true;
-        var item = [marker.text], offset = marker.offset, fence = fenceAfter(marker.text, null);
+        var item = [marker.text], offset = marker.offset, track = fenceTracker(), fence = track(marker.text);
         for (i++; i < lines.length; i++) {
           var line = lines[i], indent = indentOf(line), previous = item[item.length - 1], body;
           if (isBlank(line)) body = "";
@@ -1116,9 +1131,9 @@
           } else if (!fence && indent >= marker.indent + 2 && listMarker(line)) { // "1. a" with a sublist indented by only 2
             offset = indent;
             body = dedent(line, indent);
-          } else if (!fence && continuesParagraph(previous, line)) body = line.trim();
+          } else if (!fence && continuesParagraph(previous, line)) body = line;
           else break;
-          fence = fenceAfter(body, fence);
+          fence = track(body);
           item.push(body);
         }
         for (gap = false; item.length > 1 && !item[item.length - 1]; gap = true) item.pop();
@@ -1160,7 +1175,7 @@
     while (i < lines.length) {
       var line = lines[i].trim(), match, nested = depth < MD_MAX_DEPTH;
       if (!line) i++;
-      else if ((match = MD_FENCE.exec(line))) html += fencedCode(match);
+      else if ((match = fenceMatch(lines[i]))) html += fencedCode(match);
       else if (MD_HEADING.test(line)) { html += headingHtml(line); i++; }
       else if (isRule(line)) { html += "<hr>"; i++; }
       else if (nested && line[0] === ">") html += quote();
