@@ -4,7 +4,7 @@
   "name": "Blasto Inc Branding",
   "owner": "Blasto Inc",
   "repository": "blastoinc/branding",
-  "revision": 5,
+  "revision": 6,
   "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens, shared UI primitives and slide deck theme specifications.",
   "sources": ["README.md", "BRAND_GUIDELINES.md"],
   "contents": {
@@ -104,10 +104,10 @@
     "sourceOfTruth": "Employee/user profile in Core"
   },
   "ui": {
-    "version": "2.1.0",
+    "version": "2.2.0",
     "global": "window.BlastoUI",
-    "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "initNavSheet", "openNavSheet", "closeNavSheet", "isSameTabNavigation", "APP_SWITCHER_ORDER", "getDefaultApps", "sortSwitcherApps", "renderSwitcherItems", "initAppSwitcher", "statusStrip", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
-    "components": [".blasto-topbar", ".blasto-header", ".blasto-topbar-menu", ".blasto-topbar-brand", ".blasto-topbar-name", ".blasto-topbar-title", ".blasto-topbar-spacer", ".blasto-topbar-actions", ".blasto-topbar-account", ".blasto-app-switcher", ".blasto-app-switcher-btn", ".blasto-app-menu", ".blasto-app-list", ".blasto-app-item", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
+    "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "initNavSheet", "openNavSheet", "closeNavSheet", "isSameTabNavigation", "APP_SWITCHER_ORDER", "getDefaultApps", "sortSwitcherApps", "renderSwitcherItems", "initAppSwitcher", "statusStrip", "renderMarkdown", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
+    "components": [".blasto-topbar", ".blasto-header", ".blasto-topbar-menu", ".blasto-topbar-brand", ".blasto-topbar-name", ".blasto-topbar-title", ".blasto-topbar-spacer", ".blasto-topbar-actions", ".blasto-topbar-account", ".blasto-app-switcher", ".blasto-app-switcher-btn", ".blasto-app-menu", ".blasto-app-list", ".blasto-app-item", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".blasto-md", ".blasto-md-table", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
     "legacyAliases": ["--bg", "--card", "--surface", "--ink", "--muted", "--line", "--accent", "--good", "--bad", "--warn"],
     "header": {
       "heightPx": 56,
@@ -174,12 +174,17 @@
     },
     {
       "id": "app-switcher",
-      "rule": "Show only entitled apps in the order defined by contracts/app-switcher-v1.json. Signed-out pages and missing or failed entitlements show the full default list for the same environment and never collapse to one app. Use the canonical names, descriptions and base icons across platforms.",
+      "rule": "Show only entitled apps in the order defined by contracts/app-switcher-v1.json. Signed-out pages and missing or failed entitlements show the full default list for the same environment and never collapse to one app. Use the canonical names, descriptions and base icons across platforms. The Blasto Core description is \"Settings and connections\" in English and \"Configuración y conexiones\" in Spanish.",
       "severity": "must"
     },
     {
       "id": "shared-header",
       "rule": "Every web app uses the 56px .blasto-topbar with the control order in ui.header. The mobile navigation sheet lists the same apps as the desktop switcher, and tapping a link in the sheet always navigates.",
+      "severity": "must"
+    },
+    {
+      "id": "markdown-rendering",
+      "rule": "Render Markdown from people or AI models with BlastoUI.renderMarkdown, which returns HTML in a .blasto-md wrapper. It shows raw HTML as text, never loads images, and links only to https:, http:, mailto: and same-site / paths. It accepts partial text while a reply streams in.",
       "severity": "must"
     },
     {

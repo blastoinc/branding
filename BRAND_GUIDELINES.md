@@ -55,6 +55,14 @@ This is the canonical Blasto Inc brand palette. It applies to Core, Vibe, Bots, 
 
 See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readable tokens, and `ui/` for the shared components.
 
+### Markdown Rendering
+- Always render Markdown from people or AI models with `BlastoUI.renderMarkdown` from `ui/blasto-ui.js`. It returns an HTML string in a `.blasto-md` wrapper that is safe for `innerHTML` and styled by `ui/blasto-ui.css` in both themes. Do not decode or edit the result before inserting it.
+- **Supported:** headings, bold, italic, strikethrough, inline and fenced code, pipe tables, lists, quotes, rules and links.
+- **Raw HTML:** shows as text and never becomes markup.
+- **Images:** never load. An image becomes a link to its address.
+- **Links:** only `https:`, `http:`, `mailto:` and same-site `/` paths. Any other link, or image address, keeps only its label.
+- **Streaming:** partial text is accepted. While a reply streams in, call it again with all the text so far.
+
 ### Ember Palette (Logos, Repository Icons & Decks)
 Logos, repository icons, slide decks and brochures keep the warm ember palette. Do not use it for product UI, Open Graph images or social preview banners.
 
