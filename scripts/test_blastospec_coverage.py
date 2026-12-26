@@ -362,6 +362,63 @@ class Enforcement(unittest.TestCase):
                 source = start + source.replace("OTHER", other).replace("CHECK", check)
                 self.assertEqual(self.mounted(source), {("one", mount) for mount in mounts})
 
+    def test_relative_route_keeps_the_mount_from_before_an_unbraced_condition(self):
+        a, b, c = "/api/a/", "/api/b/", "/api/c/"
+        start = 'let rest = path.stripPrefix("/api/a/"); '
+        other = 'rest = path.stripPrefix("/api/b/")'
+        check = 'if (rest === "one") {}'
+        cases = {
+            "if (v1) OTHER; CHECK": {a, b},
+            "if (v1)\n  OTHER;\nCHECK": {a, b},
+            "if (known(v1) && (v2 || v3)) OTHER; CHECK": {a, b},
+            "if (items.some((item) => { return item.v1; })) OTHER; CHECK": {a, b},
+            "if (v1) if (v2) OTHER; CHECK": {a, b},
+            "if (v1) log(); else OTHER; CHECK": {a, b},
+            "if (v1) { log(); } else OTHER; CHECK": {a, b},
+            "if (v1) log(); else if (v2) OTHER; CHECK": {a, b},
+            'if (v1) OTHER; else rest = path.stripPrefix("/api/c/"); CHECK': {a, b, c},
+            "for (const item of items) OTHER; CHECK": {a, b},
+            "for (let i = 0; i < 3; i += 1) OTHER; CHECK": {a, b},
+            "while (more()) OTHER; CHECK": {a, b},
+            "v1 && (OTHER); CHECK": {a, b},
+            "v1 ? (OTHER) : log(); CHECK": {a, b},
+            "items.forEach((item) => (OTHER)); CHECK": {a, b},
+            # The other branch still does not see it.
+            "if (v1) OTHER; else CHECK": {a},
+            # These always run, so the earlier mount is gone.
+            "if (v1) log(); OTHER; CHECK": {b},
+            "if (v1) { log(); } OTHER; CHECK": {b},
+            "if (v1) OTHER; OTHER; CHECK": {b},
+            "if (v1) { OTHER; CHECK }": {b},
+            "if ((OTHER) !== path) log(); CHECK": {b},
+            "const kind = v1 ? 1 : 2; OTHER; CHECK": {b},
+            "kind = v1 ? 1 : 2, OTHER; CHECK": {b},
+            "do OTHER; while (more()); CHECK": {b},
+        }
+        for source, mounts in cases.items():
+            with self.subTest(source):
+                source = start + source.replace("OTHER", other).replace("CHECK", check)
+                self.assertEqual(self.mounted(source), {("one", mount) for mount in mounts})
+        # The earlier mount can also come from the callers of the function.
+        self.assertEqual(self.mounted('''function trust(rest: string) { if (v1) rest = path.stripPrefix("/api/b/"); return rest === "one"; }
+            trust(path.stripPrefix("/api/a/"));'''), {("one", a), ("one", b)})
+
+    def test_unbraced_condition_needs_an_entry_under_both_mounts(self):
+        self.write("blasto/routes.blasto", '''
+            let rest = path.stripPrefix("/api/a/");
+            if (v1) rest = path.stripPrefix("/api/b/");
+            if (rest === "one") {}
+        ''')
+        self.spec("/api/a/one", "/api/b/one")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        for listed, missing in [("a", "b"), ("b", "a")]:
+            with self.subTest(missing):
+                self.spec(f"/api/{listed}/one", f"/api/{missing}/audit")
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn(f"error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/{missing}/.", output)
+
     def test_prefix_variable_needs_no_entry_of_its_own(self):
         self.write("blasto/routes.blasto", 'const base = "/api/a/"; const rest = path.stripPrefix(base); if (rest === "one") {}')
         self.spec("/api/a/one")
@@ -406,6 +463,22 @@ class Enforcement(unittest.TestCase):
         self.write("blasto/b.blasto", "")
         # One of the calls does not show its prefix.
         self.assertEqual(self.mounted(table, call, "trust(method, other);"), {("one", "/api/a/"), ("one", "")})
+
+    def test_function_declaration_is_not_a_call(self):
+        for gap in [" ", "  ", "\n", "\t", " /* the handler */ "]:
+            with self.subTest(gap):
+                self.write("blasto/routes.blasto", f'''
+                    function{gap}handler(rest: string) {{ return rest === "one"; }}
+                    handler(path.stripPrefix("/api/a/"));
+                    if (path.startsWith("/api/b/")) {{}}
+                ''')
+                self.spec("/api/a/one", "/api/b/audit")
+                code, output = self.check()
+                self.assertEqual(code, 0, output)
+                self.spec("/api/a/audit", "/api/b/one")
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn("error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/a/.", output)
 
     def test_relative_route_with_an_unclear_mount_fails(self):
         self.write("blasto/routes.blasto", 'if (path.startsWith("/api/admin/trust/") || path.startsWith("/api/billing/")) {}')

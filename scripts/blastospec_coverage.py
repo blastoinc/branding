@@ -127,7 +127,10 @@ class Source:
         # The same text with strings blanked out, except for the names they interpolate.
         self.shape = re.sub(STRING, self.blank, self.code, flags=re.S)
         self.functions = []
+        # Where the name of each declaration starts, which looks like a call otherwise.
+        self.declared = set()
         for m in re.finditer(r"\bfunction\s+(\w+)\s*\(", self.shape):
+            self.declared.add(m.start(1))
             params = self.arguments(m.end())
             names = [re.match(r"\s*(\w*)", self.shape[start:end]).group(1) for start, end in params]
             body = self.shape.find("{", params[-1][1]) + 1
@@ -175,6 +178,24 @@ class Source:
             if depth < 0:
                 return False
         return True
+
+    def conditional(self, start):
+        """Whether the assignment at start can be skipped although no block around it does so.
+
+        It is then the unbraced body of an if, else or loop, or a part of an expression that does not always run.
+        """
+        head, depth = "", 0
+        for c in reversed(self.shape[:start]):
+            if depth == 0 and c in "{};":
+                break
+            # Of a closed pair of brackets only the closing one stays, so an open one holds the assignment.
+            if depth == 0:
+                head = c + head
+            depth = max(depth + (c in ")]}") - (c in "([{"), 0)
+        if re.search(r"\b(?:if|for|while)\s*\)|\belse\b", head):
+            return True
+        # What comes before a comma does not decide whether the part after it runs.
+        return bool(re.search(r"&&|\|\||\?|=>", re.sub(r"[^(\[]*,", "", head)))
 
     def matches(self):
         """The (subject start, subject end, body start, body end) of every match."""
@@ -226,10 +247,11 @@ class Source:
             value = (m.end(), self.end(m.end(), ";"))
             if m.start() < first or value[1] > pos or self.exclusive(m.start(), value[1], pos, since):
                 continue
-            if self.visible(m.start(), pos):
+            visible = self.visible(m.start(), pos)
+            if visible and not self.conditional(m.start()):
                 found, owner, since = [value], None, m.start()
-            elif not m.group(1):
-                # An assignment in a block that has closed may or may not have run.
+            elif visible or not m.group(1):
+                # An assignment that is conditional or in a block that has closed may or may not have run.
                 found.append(value)
         return found, (owner[0], owner[1].index(name)) if owner else None
 
@@ -323,7 +345,9 @@ def variable_mounts(sources, source, name, pos, seen):
             # Another file with a function of the same name calls its own.
             if other is not source and any(f[0] == function for f in other.functions):
                 continue
-            for m in re.finditer(r"(?<![\w.])(?<!function )" + function + r"\s*\(", other.shape):
+            for m in re.finditer(r"(?<![\w.])" + function + r"\s*\(", other.shape):
+                if m.start() in other.declared:
+                    continue
                 arguments = other.arguments(m.end())
                 if index < len(arguments):
                     found |= value_mounts(sources, other, arguments[index], seen | {(source, parameter)}) or {None}
