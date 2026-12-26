@@ -82,10 +82,14 @@ def spec_files(root):
     return [p for p in found if not (p.name.endswith(".json") and p.with_suffix(".blastospec") in names)]
 
 
-def norm(p):
+def params(p):
+    """Drop the query and write every parameter segment as {}. Keeps a trailing slash."""
     p = p.split("?")[0]
-    p = re.sub(r"\$\{(?:[^{}]|\{[^}]*\})*\}|\$[A-Za-z_][\w.]*|:[A-Za-z_]\w*|\{[^}]*\}|<[^>]*>", "{}", p)
-    return p.rstrip("/") or "/"
+    return re.sub(r"\$\{(?:[^{}]|\{[^}]*\})*\}|\$[A-Za-z_][\w.]*|:[A-Za-z_]\w*|\{[^}]*\}|<[^>]*>", "{}", p)
+
+
+def norm(p):
+    return params(p).rstrip("/") or "/"
 
 
 def spec_paths(text):
@@ -161,7 +165,7 @@ def code_routes(root):
         dart = file.suffix == ".dart"
         if file.suffix == ".blasto":
             for method, p in blasto_routes(text):
-                full = p if p.endswith("*") else norm(p)
+                full = params(p[:-1]) + "*" if p.endswith("*") else norm(p)
                 routes.setdefault((method + " " if method else "") + full, rel)
             continue
 
@@ -267,7 +271,9 @@ def run(root, repos_dir):
         gaps = []
         paths = spec_paths(text)
         routes = code_routes(root)
-        mounts = {r[:-1] for r in routes if r.startswith("/") and r.endswith("/*")}
+        # A prefix can start with a method. Only its path is the mount.
+        prefixes = {r.rpartition(" ")[2] for r in routes}
+        mounts = {p[:-1] for p in prefixes if p.startswith("/") and p.endswith("/*")}
         for route, file in routes.items():
             if not listed(route, paths, mounts):
                 gaps.append(f"{route} ({file}) is not listed in the BlastoSpec.")

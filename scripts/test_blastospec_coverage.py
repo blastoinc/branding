@@ -79,6 +79,18 @@ if (action === "GET /api/items/:id") {}
 ''', encoding="utf-8")
             self.assertEqual(coverage.code_routes(root), {"/api/live": "routes.blasto", "GET /api/items/{}": "routes.blasto"})
 
+    def test_code_routes_normalizes_interpolated_prefixes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "routes.blasto").write_text('''
+if (path.startsWith(`/api/items/${id}/`)) {}
+if (path.startsWith("/api/orders/$order.id/lines/")) {}
+if (action.startsWith(`POST /api/users/${user.id}/keys/`)) {}
+if (path.startsWith("/api/files/")) {}
+''', encoding="utf-8")
+            self.assertEqual(set(coverage.code_routes(root)), {
+                "/api/items/{}/*", "/api/orders/{}/lines/*", "POST /api/users/{}/keys/*", "/api/files/*"})
+
 
 class Enforcement(unittest.TestCase):
     def setUp(self):
@@ -142,6 +154,28 @@ class Enforcement(unittest.TestCase):
         self.assertEqual(self.check()[0], 1)
         self.spec("/api/admin/trust/usage")
         self.assertEqual(self.check()[0], 0)
+
+    def test_interpolated_prefix_matches_a_documented_parameter(self):
+        self.write("blasto/routes.blasto", "if (path.startsWith(`/api/items/${id}/`)) {}")
+        self.spec("/api/items/{id}/download")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        # The trailing slash stays, so the item itself is not an entry under the prefix.
+        self.spec("/api/items/{id}")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("/api/items/{}/* (blasto/routes.blasto) is not listed", output)
+
+    def test_method_qualified_prefix_is_a_mount(self):
+        self.write("blasto/routes.blasto", 'if (action.startsWith("GET /api/admin/trust/")) {}')
+        self.write("blasto/trust.blasto", 'if (key === "GET usage") {}')
+        self.spec("/api/admin/trust/usage")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.spec("/api/admin/trust/audit", "/api/trust/usage")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("GET usage (blasto/trust.blasto) is not listed", output)
 
     def test_missing_spec_or_pointer_fails(self):
         self.write("AGENTS.md", "No pointer.")
