@@ -419,7 +419,128 @@ class Enforcement(unittest.TestCase):
                 self.assertEqual(code, 1, output)
                 self.assertIn(f"error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/{missing}/.", output)
 
+    def test_relative_comparison_in_any_form_needs_an_entry(self):
+        start = 'const NAME = path.stripPrefix("/api/a/"); '
+        cases = [
+            start.replace("NAME", "rest") + 'if ("one" === rest) {}',
+            start.replace("NAME", "tail") + 'if (tail === "one") {}',
+            start.replace("NAME", "tail") + 'if ("one" === tail) {}',
+            start.replace("NAME", "tail") + "if (tail == 'one') {}",
+            start.replace("NAME", "tail") + 'if (tail !== "one") {}',
+            start.replace("NAME", "tail") + 'if ((tail.trim()) === "one") {}',
+            start.replace("NAME", "tail") + 'if (["one"].includes(tail)) {}',
+            start.replace("NAME", "tail") + 'match (tail) { "one" => send("hello"), _ => none() }',
+            start.replace("NAME", "tail") + 'const below = tail; if (below === "one") {}',
+            'if (path.stripPrefix("/api/a/") === "one") {}',
+            'if ("one" === path.stripPrefix("/api/a/")) {}',
+            'const base = "/api/a/"; const tail = path.stripPrefix(base); if ("one" === tail) {}',
+            'function trust(tail: string) { return tail === "one"; } trust(path.stripPrefix("/api/a/"));',
+        ]
+        for source in cases:
+            with self.subTest(source):
+                self.write("blasto/routes.blasto", source)
+                self.spec("/api/a/audit")
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn("error: one (blasto/routes.blasto) is not listed in the BlastoSpec", output)
+                self.spec("/api/a/one")
+                code, output = self.check()
+                self.assertEqual(code, 0, output)
+
+    def test_renamed_variable_follows_its_own_mounts(self):
+        a, b = "/api/a/", "/api/b/"
+        cases = {
+            'const tail = v1 ? path.stripPrefix("/api/a/") : path.stripPrefix("/api/b/"); if (tail === "one") {}': {("one", a), ("one", b)},
+            'const tail = match (kind) { "x" => path.stripPrefix("/api/a/"), _ => path.stripPrefix("/api/b/") }; if ("one" === tail) {}':
+                {("one", a), ("one", b)},
+            'const left = path.stripPrefix("/api/a/"); const right = path.stripPrefix("/api/b/"); if (left === "one" || "two" === right) {}':
+                {("one", a), ("two", b)},
+            # The prefix was removed, but the code does not show it.
+            'const tail = path.stripPrefix(prefixOf(kind)); if (tail === "one") {}': {("one", "")},
+        }
+        for source, routes in cases.items():
+            with self.subTest(source):
+                self.assertEqual(self.mounted(source), routes)
+
+    def test_other_comparisons_are_not_relative_routes(self):
+        start = 'const tail = path.stripPrefix("/api/a/"); '
+        for source in [
+            'if (method === "get" || user.role === "admin" || "admin" === user.tail) {}',
+            'const flag = argument.stripPrefix("--"); if (flag === "help") {}',
+            'const word = command.stripPrefix("/").stripPrefix("blasto-"); if (word === "bug") {}',
+            # Only a part of the remainder, or a value that is made from it.
+            'const parts = tail.split("/"); const last = parts[1]; if (last === "extend" || parts[0] === "items") {}',
+            'if (tail.split("/")[0] === "items") {}',
+            'const kind = classify(tail); if (kind === "known") {}',
+            'const kind = tail === "" ? "good" : "bad"; if ("good" === kind) {}',
+            'match (tail) { "" => send("hello"), _ => none() }',
+            # Another variable of the same name.
+            'items.some((tail) => tail === "kind"); for (const tail of kinds) { if (tail === "kind") {} }',
+        ]:
+            with self.subTest(source):
+                self.assertEqual(self.mounted(start + source), set())
+
+    def test_relative_route_follows_assignments_from_an_earlier_pass(self):
+        a, b, c = "/api/a/", "/api/b/", "/api/c/"
+        start = 'let rest = path.stripPrefix("/api/a/"); '
+        other = 'rest = path.stripPrefix("/api/b/")'
+        third = 'rest = path.stripPrefix("/api/c/")'
+        check = 'if (rest === "one") {}'
+        cases = {
+            "while (more()) { CHECK OTHER; }": {a, b},
+            "for (const item of items) { CHECK OTHER; }": {a, b},
+            "for (let i = 0; i < 3; i += 1) { CHECK OTHER; }": {a, b},
+            "do { CHECK OTHER; } while (more());": {a, b},
+            "items.forEach((item) => { CHECK OTHER; });": {a, b},
+            "items.forEach(item => { CHECK OTHER; });": {a, b},
+            "while (more()) { CHECK if (v1) { OTHER; } }": {a, b},
+            "while (more()) { while (some()) { CHECK } OTHER; }": {a, b},
+            "while (more()) CHECK else OTHER;": {a, b},
+            # The conditions of a loop are repeated as well.
+            'while (rest !== "one") { OTHER; }': {a, b},
+            "for (; more(); OTHER) { CHECK }": {a, b},
+            'do { CHECK } while ((OTHER) !== "");': {a, b},
+            # An assignment that is always replaced before the next pass does not reach the comparison.
+            "while (more()) { CHECK OTHER; THIRD; }": {a, c},
+            "while (more()) { CHECK if (v1) { OTHER; continue; } THIRD; }": {a, b, c},
+            "for (; more(); OTHER) { CHECK THIRD; }": {a, b},
+            'while (more()) { rest = path.stripPrefix("/api/a/"); CHECK OTHER; }': {a},
+            'while (more()) { let rest = path.stripPrefix("/api/a/"); CHECK OTHER; }': {a},
+            # These are not repeated, or are assignments to another variable.
+            "CHECK OTHER;": {a},
+            "while (more()) { CHECK } OTHER;": {a},
+            "while (more()) { CHECK { let OTHER; } }": {a},
+        }
+        for source, mounts in cases.items():
+            with self.subTest(source):
+                source = start + source.replace("OTHER", other).replace("THIRD", third).replace("CHECK", check)
+                self.assertEqual(self.mounted(source), {("one", mount) for mount in mounts})
+                # The name of the variable and the order of the comparison make no difference.
+                source = source.replace("rest", "tail").replace('tail === "one"', '"one" === tail')
+                self.assertEqual(self.mounted(source), {("one", mount) for mount in mounts})
+
+    def test_loop_carried_mount_needs_an_entry(self):
+        self.write("blasto/routes.blasto", '''
+            let rest = path.stripPrefix("/api/a/");
+            while (more()) { if (rest === "one") {} rest = path.stripPrefix("/api/b/"); }
+        ''')
+        self.spec("/api/a/one", "/api/b/audit")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/b/.", output)
+        self.spec("/api/a/one", "/api/b/one")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+
+    def test_prefixes_removed_in_a_loop(self):
+        start = 'let rest = path.stripPrefix("/api/a/"); while (more()) { if (rest === "one") {} '
+        self.assertEqual(self.mounted(start + 'rest = rest.stripPrefix("in/"); }'), {("one", "/api/a/"), ("one", "/api/a/in/")})
+        # These combine in millions of ways, so the mount is unclear. That is reported instead of listing them all.
+        steps = " ".join(f'if (v{i}) {{ rest = rest.stripPrefix("p{i}/"); }}' for i in range(12))
+        self.assertEqual(self.mounted(start + steps + " }"), {("one", "")})
+
     def test_prefix_variable_needs_no_entry_of_its_own(self):
+
         self.write("blasto/routes.blasto", 'const base = "/api/a/"; const rest = path.stripPrefix(base); if (rest === "one") {}')
         self.spec("/api/a/one")
         code, output = self.check()

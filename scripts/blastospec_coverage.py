@@ -18,6 +18,7 @@ SOURCE_EXT = {".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py", ".dart", ".rs
 METHODS = "GET|POST|PUT|PATCH|DELETE|WS|HEAD|OPTIONS"
 QUOTE = "[\"'\x60]"
 INTERP = r"\$(?:\w+|\{(?:[^{}]|\{[^}]*\})*\})"
+MOST_MOUNTS = 2000
 STRING = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\x60(?:\\.|[^\x60\\])*\x60'
 
 
@@ -119,6 +120,29 @@ def blasto_code(text):
     return re.sub(STRING + r"|[{}]|^[ \t]*test\((?:" + STRING + r"|[^\"'\x60;])*;", assertion, text, flags=re.M | re.S)
 
 
+class TooManyMounts(Exception):
+    """The prefixes that a loop removes combine in more ways than can be listed."""
+
+
+class Repeated:
+    """A part of a source that can run more than once: its body, and for a loop also the conditions."""
+
+    def __init__(self, start, stop, done, leave, names="", update=None):
+        self.start, self.stop = start, stop
+        # Where the body ends, which is before the condition of a do loop, and the keyword that ends a pass early.
+        self.done, self.leave = done, leave
+        # The variables that are new in each pass, without their types and defaults.
+        self.names = set(re.findall(r"\w+", re.sub(r"[:=][^,]*", "", names)))
+        self.update = update
+
+    def binds(self, name):
+        return name in self.names
+
+    def updates(self, pos):
+        """Whether pos is in the last clause of a for."""
+        return bool(self.update) and self.update[0] <= pos < self.update[1]
+
+
 class Source:
     """A .blasto source in which a value can be followed back to the prefix that was stripped from it."""
 
@@ -136,12 +160,39 @@ class Source:
             body = self.shape.find("{", params[-1][1]) + 1
             if body:
                 self.functions.append((m.group(1), names, body, self.end(body)))
-        # The bodies that can run more than once: functions, arrow functions and loops.
-        self.repeated = [f[2:] for f in self.functions]
-        for m in re.finditer(r"(?<!\w)\([^()]*\)\s*(?::[^={}]*)?=>\s*\{|\b(?:for|while|loop|do)\b", self.shape):
-            body = m.end() if m.group(0).endswith("{") else self.end(m.end(), "{;") + 1
-            if self.shape[body - 1:body] == "{":
-                self.repeated.append((body, self.end(body)))
+        self.known = {}
+        # The parts that can run more than once: functions, arrow functions and loops, with the conditions of a loop.
+        self.repeated = [Repeated(body, stop, stop, "return") for _, _, body, stop in self.functions]
+        for m in re.finditer(r"(?:(?<!\w)\(([^()]*)\)\s*(?::[^={}]*)?|(?<=[(=])\s*(\w+)\s*)=>\s*(\{)?", self.shape):
+            stop = self.end(m.end(), "" if m.group(3) else ",;")
+            self.repeated.append(Repeated(m.end(), stop, stop, "return", m.group(1) or m.group(2) or ""))
+        tails = set()
+        for m in re.finditer(r"\b(for|while|loop|do)\b(?:\s+await\b)?\s*(\()?", self.shape):
+            if m.start() not in tails:
+                self.repeated.append(self.loop(m, tails))
+
+    def loop(self, m, tails):
+        """The repeated part of the loop whose keyword and opening parenthesis are in m."""
+        keyword, start, body, names, update = m.group(1), m.end(), m.end(), "", None
+        if keyword in ("for", "while"):
+            head = self.end(start) if m.group(2) else self.end(start, "{;")
+            body = head + 1 if m.group(2) else head
+            clauses = [start]
+            while m.group(2) and self.end(clauses[-1], ";") < head:
+                clauses.append(self.end(clauses[-1], ";") + 1)
+            if len(clauses) == 3:
+                # The first clause runs once. The last one runs after the body.
+                start, update = clauses[1], (clauses[2], head)
+            elif keyword == "for":
+                start, names = body, re.split(r"\b(?:of|in)\b", self.shape[start:head])[0]
+        elif m.group(2):
+            start = body = m.end() - 1
+        stop = done = self.else_end(body)
+        tail = re.match(r"[;}]?\s*(while)\s*\(", self.shape[done:]) if keyword == "do" else None
+        if tail:
+            tails.add(done + tail.start(1))
+            stop = self.end(done + tail.end())
+        return Repeated(start, stop, done, "continue", names, update)
 
     @staticmethod
     def blank(m):
@@ -182,8 +233,12 @@ class Source:
     def conditional(self, start):
         """Whether the assignment at start can be skipped although no block around it does so.
 
-        It is then the unbraced body of an if, else or loop, or a part of an expression that does not always run.
+        It is then the last clause of a for, which has not run in the first pass, or it is skippable.
         """
+        return any(r.updates(start) for r in self.repeated) or self.skippable(start)
+
+    def skippable(self, start):
+        """Whether the assignment is the unbraced body of an if, else or loop, or a part of an expression that does not always run."""
         head, depth = "", 0
         for c in reversed(self.shape[:start]):
             if depth == 0 and c in "{};":
@@ -223,7 +278,7 @@ class Source:
         since is where the variable last got a value for certain. An earlier pass through a repeated body that
         starts after it can have taken the other branch.
         """
-        if any(since < body <= start and pos < stop for body, stop in self.repeated):
+        if any(since < r.start <= start and pos < r.stop for r in self.repeated):
             return False
         for _, _, body, stop in self.matches():
             if body <= start and pos < stop:
@@ -238,22 +293,69 @@ class Source:
             end = self.end(end + 1)
         return False
 
+    def assignments(self, name):
+        """The (start, end of the value, start of the value, keyword) of every assignment to a variable."""
+        if name not in self.known:
+            pattern = r"(?:\b(const|let|var)\s+)?(?<![\w.])" + name + r"\b(?:\s*:[^=;(){}]*)?\s*=(?![=>])"
+            self.known[name] = [(m.start(), self.end(m.end(), ";"), m.end(), m.group(1)) for m in re.finditer(pattern, self.shape)]
+        return self.known[name]
+
     def values(self, name, pos):
         """The ranges of the values that a variable can hold at pos, and the (function, index) it is a parameter of."""
+        if (name, pos) not in self.known:
+            self.known[name, pos] = self.find_values(name, pos)
+        return self.known[name, pos]
+
+    def find_values(self, name, pos):
         owner = max((f for f in self.functions if name in f[1] and f[2] <= pos < f[3]), key=lambda f: f[2], default=None)
         first = since = owner[2] if owner else 0
+        # An arrow function or a loop can have its own variable of that name. The code does not show its value.
+        bound = max((r.start for r in self.repeated if r.binds(name) and r.start <= pos < r.stop), default=0)
+        if bound > first:
+            owner, first, since = None, bound, bound
         found = []
-        for m in re.finditer(r"(\b(?:const|let|var)\s+)?(?<![\w.])" + name + r"\b(?:\s*:[^=;(){}]*)?\s*=(?![=>])", self.shape[:pos]):
-            value = (m.end(), self.end(m.end(), ";"))
-            if m.start() < first or value[1] > pos or self.exclusive(m.start(), value[1], pos, since):
+        for start, end, value, keyword in self.assignments(name):
+            if start < first or end > pos or self.exclusive(start, end, pos, since):
                 continue
-            visible = self.visible(m.start(), pos)
-            if visible and not self.conditional(m.start()):
-                found, owner, since = [value], None, m.start()
-            elif visible or not m.group(1):
+            visible = self.visible(start, pos)
+            if visible and not self.conditional(start):
+                found, owner, since = [(value, end)], None, start
+            elif visible or not keyword:
                 # An assignment that is conditional or in a block that has closed may or may not have run.
-                found.append(value)
+                found.append((value, end))
+        # A variable that is declared in a repeated part starts over in each pass.
+        declared = [m.start() for m in re.finditer(r"\b(?:const|let|var)\s+" + name + r"\b", self.shape[:pos])]
+        since = max([since] + [start for start in declared if self.visible(start, pos)])
+        for part in self.repeated:
+            if since < part.start <= pos < part.stop:
+                found += [value for value in self.carried(name, pos, part) if value not in found]
         return found, (owner[0], owner[1].index(name)) if owner else None
+
+    def carried(self, name, pos, part):
+        """The ranges of the values that an earlier pass through a repeated part can leave in a variable at pos."""
+        found = []
+        # The last clause of a for comes before its body, but runs after it.
+        for start, end, value, keyword in sorted(self.assignments(name), key=lambda a: (part.updates(a[0]), a[0])):
+            updates = part.updates(start)
+            if not part.start <= start < part.stop or (end <= pos and not updates) or self.shadowed(name, pos, start, part):
+                continue
+            always = start >= part.done or updates or self.visible(start, part.done)
+            if always and not self.skippable(start):
+                # It replaces the earlier ones, except those after which the rest of the pass can be left out.
+                leave = r"\b" + part.leave + r"\b"
+                found = [] if updates else [f for f in found if re.search(leave, self.shape[f[1]:start])]
+            found.append((value, end))
+        return found
+
+    def shadowed(self, name, pos, start, part):
+        """Whether the assignment at start is to another variable in the repeated part than the one that pos sees."""
+        if any(r.binds(name) and part.start <= r.start <= start < r.stop and not r.start <= pos < r.stop for r in self.repeated):
+            return True
+        if any(name in f[1] and part.start <= f[2] <= start < f[3] and not f[2] <= pos < f[3] for f in self.functions):
+            return True
+        return any(self.visible(part.start + m.start(), start)
+                   for m in re.finditer(r"\b(?:const|let)\s+" + name + r"\b", self.shape[part.start:start + len(name) + 8])
+                   if part.start + m.start() <= start)
 
     def compared(self, start, end):
         """The range of the value that the string at start:end is compared with."""
@@ -271,6 +373,78 @@ class Source:
             if body <= start < body_end:
                 return subject, subject_end
         return None
+
+    def operand_before(self, end):
+        """The range of the variable, call or parentheses that ends at end."""
+        start = len(self.shape[:end].rstrip())
+        end = start
+        while start:
+            c = self.shape[start - 1]
+            if c in ")]":
+                depth = 0
+                while start:
+                    start -= 1
+                    depth += (self.shape[start] in ")]}") - (self.shape[start] in "([{")
+                    if depth == 0:
+                        break
+                # Brackets right after a name are its arguments or index.
+                if not re.match(r"[\w)\]]", self.shape[start - 1:start]):
+                    return start, end
+            elif c == "!":
+                start -= 1
+            else:
+                while re.match(r"\w", self.shape[start - 1:start]):
+                    start -= 1
+                access = re.search(r"\s*\??\.\s*$", self.shape[max(0, start - 80):start])
+                if not access:
+                    break
+                start -= len(access.group(0))
+        return (start, end) if start < end else None
+
+    def operand_after(self, start):
+        """The range of the variable, call or parentheses that starts at start."""
+        start += len(self.shape[start:]) - len(self.shape[start:].lstrip())
+        end = start
+        while True:
+            more = re.compile(r"[(\[]" if end == start else r"[(\[]|!(?!=)|\s*\??\.\s*\w+").match(self.shape, end)
+            if not more and end == start:
+                more = re.compile(r"\w+").match(self.shape, end)
+            if not more:
+                return (start, end) if start < end else None
+            end = self.end(more.end()) + 1 if more.group(0) in "([" else more.end()
+
+    def relative(self):
+        """The (path, range of the value) of every comparison with a string that can be a path without a leading slash."""
+        for m in re.finditer(STRING, self.code, flags=re.S):
+            if not re.fullmatch(r"[a-z][\w:/{}.-]*", m.group(0)[1:-1]):
+                continue
+            start, end = m.span()
+            before, after = self.shape[:start].rstrip(), re.compile(r"\s*[!=]==?").match(self.shape, end)
+            equals = re.search(r"[!=]==?$", before[-3:])
+            span = None
+            if equals:
+                span = self.operand_before(len(before) - len(equals.group(0)))
+            elif after:
+                span = self.operand_after(after.end())
+            elif before[-1:] in ("[", ",") and re.compile(r"\s*[,\]]").match(self.shape, end):
+                close = self.end(end)
+                listed_in = re.compile(r"\]\s*\.includes\(").match(self.shape, close)
+                span = listed_in and (listed_in.end(), self.end(listed_in.end()))
+            elif re.compile(r"\s*(?:\|[^=;{}]*)?=>").match(self.shape, end):
+                # Only the pattern of an arm is compared with the subject, not a string in its result.
+                for subject, subject_end, body, body_end in self.matches():
+                    if body <= start < body_end and not self.nested(body, start):
+                        span = subject, subject_end
+            if span:
+                yield m.group(0)[1:-1], span
+
+    def is_rest(self, span):
+        """Whether the value is the variable rest, which holds a remainder even when the code does not show its prefix."""
+        return bool(re.search(r"\brest\s*$", self.shape[slice(*span)]))
+
+    def nested(self, start, pos):
+        """Whether a bracket that opens after start is still open at pos."""
+        return sum((c in "([{") - (c in ")]}") for c in self.shape[start:pos]) != 0
 
     def equated(self, name, value):
         """Whether a variable is compared as a whole somewhere, while it can hold the value in that range."""
@@ -333,12 +507,98 @@ def stripped(source, start, end):
     return literal.group(1) if literal else None
 
 
-def variable_mounts(sources, source, name, pos, seen):
+def remainder_mounts(sources, source, span, seen=frozenset()):
+    """The prefixes of a path whose whole remainder is the value in a source range.
+
+    Unlike value_mounts it leaves out a value that is only made from a remainder, such as one segment of it, as a
+    string that is compared with that is not a route. None stands for a prefix that the code does not show.
+    """
+    start, end = span[0], source.end(span[0], ",") if span[0] < span[1] else span[1]
+    end = min(end, span[1])
+    text = source.shape[start:end]
+    start, end = start + len(text) - len(text.lstrip()), start + len(text.rstrip())
+
+    def either(*spans):
+        return set().union(*(remainder_mounts(sources, source, part, seen) for part in spans))
+
+    assigned = re.compile(r"\w+\s*=(?![=>])").match(source.shape, start, end)
+    if assigned:
+        return either((assigned.end(), end))
+    # Find the operator that is applied last: a conditional, then || and ??, then &&.
+    question = colon = other = both = None
+    depth = nested = 0
+    for m in re.finditer(r"[(\[{)\]}]|\?\?|\?(?!\.)|\|\||&&|:", source.shape[start:end]):
+        token, at = m.group(0), start + m.start()
+        if token in "([{" or token in ")]}":
+            depth += 1 if token in "([{" else -1
+        elif depth:
+            continue
+        elif token == "?":
+            nested += 1
+            question = at if question is None else question
+        elif token == ":":
+            nested -= 1
+            colon = at if nested == 0 and colon is None else colon
+        elif token == "&&":
+            both = at
+        elif question is None:
+            other = at
+    if question is not None:
+        return either((question + 1, colon), (colon + 1, end)) if colon else set()
+    if other is not None:
+        return either((start, other), (other + 2, end))
+    if both is not None:
+        return either((both + 2, end))
+    for subject, _, body, body_end in source.matches():
+        if re.fullmatch(r"match\s*\(", source.shape[start:subject]) and body_end + 1 == end:
+            arrows = [(source.shape.find("=>", a, b), b) for a, b in source.arguments(body)]
+            return either(*((arrow + 2, b) for arrow, b in arrows if arrow >= 0))
+    head = re.compile(r"(?:await\s+)?(?:(\w+)|(\())").match(source.shape, start, end)
+    if not head:
+        return set()
+    at, path = head.end(), head.group(1) in ("path", "pathname")
+    if head.group(2):
+        at = source.end(at) + 1
+        mounts = either((head.end(), at - 1))
+    elif source.shape[at:at + 1] == "(":
+        at, mounts = source.end(at + 1) + 1, set()
+    else:
+        mounts = variable_mounts(sources, source, head.group(1), head.start(1), seen, remainder_mounts, set())
+    while at < end:
+        step = re.compile(r"\s*\??\.\s*(\w+)(\()?|(\[)|!|\s+as\s+\w+").match(source.shape, at, end)
+        if not step:
+            # The value is an expression of several parts.
+            return set()
+        inner, at = step.end(), step.end()
+        if step.group(2) or step.group(3):
+            at = source.end(inner) + 1
+        method = step.group(1) if step.group(2) else None
+        if method == "stripPrefix":
+            prefix = stripped(source, inner, at - 1)
+            if prefix is None:
+                mounts = {None} if mounts or path else set()
+            elif prefix == "/" and not mounts and not path:
+                # Other text can start with a slash too, such as a chat command.
+                mounts = set()
+            elif prefix.startswith("/"):
+                mounts = mounts - {None} | {params(prefix)}
+            else:
+                mounts = {mount and mount + params(prefix) for mount in mounts}
+            path = False
+        elif step.group(1) or step.group(3):
+            same = method in ("trim", "trimStart", "trimEnd", "toLowerCase", "toString")
+            same = same or method == "stripSuffix" and re.fullmatch(r"\s*" + QUOTE + "/" + QUOTE + r"\s*", source.code[inner:at - 1])
+            mounts, path = mounts if same else set(), bool(same and path) or step.group(1) in ("path", "pathname") and not method
+    return mounts
+
+
+def variable_mounts(sources, source, name, pos, seen, follow=value_mounts, unknown=frozenset({None})):
+    """The prefixes that follow finds for the values of a variable, or unknown for a call that shows none."""
     values, parameter = source.values(name, pos)
     found = set()
     for value in values:
         if (source, value) not in seen:
-            found |= value_mounts(sources, source, value, seen | {(source, value)})
+            found |= follow(sources, source, value, seen | {(source, value)})
     if parameter and (source, parameter) not in seen:
         function, index = parameter
         for other in sources:
@@ -350,8 +610,18 @@ def variable_mounts(sources, source, name, pos, seen):
                     continue
                 arguments = other.arguments(m.end())
                 if index < len(arguments):
-                    found |= value_mounts(sources, other, arguments[index], seen | {(source, parameter)}) or {None}
+                    found |= follow(sources, other, arguments[index], seen | {(source, parameter)}) or unknown
+    if len(found) > MOST_MOUNTS:
+        raise TooManyMounts
     return found
+
+
+def mounts_of(follow, sources, source, span):
+    """The prefixes that follow finds, or None as the only one when there are too many to list."""
+    try:
+        return follow(sources, source, span)
+    except TooManyMounts:
+        return {None}
 
 
 def blasto_routes(text):
@@ -360,7 +630,14 @@ def blasto_routes(text):
     A path that ends with * is a prefix. A path without a leading slash belongs to a route
     table that is mounted elsewhere, such as "GET approvals" under /api/admin/trust/.
     """
-    return [(method, p) for method, p, _ in blasto_table(Source(text))]
+    source = Source(text)
+    return [(method, p) for method, p, _ in blasto_table(source)] + [("", p) for p, _ in remainder_routes([source], source)]
+
+
+def remainder_routes(sources, source):
+    """List (path, mounts) for every relative path that is compared with what remains of a path after its prefix."""
+    found = [(p, mounts_of(remainder_mounts, sources, source, span)) for p, span in source.relative() if not source.is_rest(span)]
+    return [(p, mounts) for p, mounts in found if mounts]
 
 
 def blasto_table(source):
@@ -405,8 +682,8 @@ def blasto_table(source):
     # rest is what remains of a path after its prefix. record(rest, groups, actions) splits group/id/action.
     # record(rest.stripPrefix("billing/"), ...) removes one more prefix, which is part of the group's path.
     # An action keeps that prefix and the groups of its record, as in billing/products|deals/{}/refund.
-    for m in re.finditer(r"\b(rest)\s*===?\s*" + QUOTE + r"([a-z][\w:/{}.-]*)" + QUOTE, code):
-        found.append(("", m.group(2), m.span(1)))
+    # A remainder in another variable is a route only when its prefix is known. See remainder_routes.
+    found += [("", p, span) for p, span in source.relative() if source.is_rest(span)]
     for m in re.finditer(r"\brecord\(([^,;]*),\s*\"([a-z -]+)\"\s*,\s*\"([a-z -]+)\"\s*\)", source.code):
         inner = "".join(re.findall(r"\bstripPrefix\(\s*" + QUOTE + r"([^\"'\x60\s]+)" + QUOTE, m.group(1)))
         groups = m.group(2).split()
@@ -447,8 +724,11 @@ def relative_routes(root, mounts):
     for rel, source in files.items():
         for method, p, span in blasto_table(source):
             if not p.startswith("/"):
-                for mount in (span and value_mounts(list(files.values()), source, span)) or {None}:
+                for mount in (span and mounts_of(value_mounts, list(files.values()), source, span)) or {None}:
                     routes.setdefault((route_key(method, p), mount or only), rel)
+        for p, mounts in remainder_routes(list(files.values()), source):
+            for mount in mounts:
+                routes.setdefault((route_key("", p), mount or only), rel)
     return routes
 
 
