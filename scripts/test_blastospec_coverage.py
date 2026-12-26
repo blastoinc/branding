@@ -249,6 +249,80 @@ class Enforcement(unittest.TestCase):
         self.spec("/api/audit/other/{id}/undo")
         self.assertEqual(self.check()[0], 1)
 
+    def test_relative_route_needs_an_entry_under_its_own_mount(self):
+        self.write("blasto/routes.blasto", '''
+            const rest = path.stripPrefix("/api/admin/trust/");
+            if (rest === "invites/redeem") {}
+            if (path.startsWith("/api/billing/")) {}
+        ''')
+        # The billing entry has the same suffix, but the route is stripped from the trust prefix.
+        self.spec("/api/admin/trust/audit", "/api/billing/invites/redeem")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: invites/redeem (blasto/routes.blasto) is not listed in the BlastoSpec under /api/admin/trust/.", output)
+        self.spec("/api/admin/trust/audit", "/api/billing/invites/redeem", "/api/admin/trust/invites/redeem")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+
+    def mounted(self, *sources):
+        """The relative routes of sources a.blasto, b.blasto and so on, next to a file with two other mounts."""
+        self.write("blasto/mounts.blasto", 'if (path.startsWith("/api/x/") || path.startsWith("/api/y/")) {}')
+        for name, source in zip("abc", sources):
+            self.write(f"blasto/{name}.blasto", source)
+        return set(coverage.relative_routes(self.root, {"/api/x/", "/api/y/"}))
+
+    def test_relative_route_follows_the_variable_it_is_compared_with(self):
+        a, b = "/api/a/", "/api/b/"
+        cases = {
+            # Each function and block has its own rest.
+            '''function one(path: string) { const rest = path.stripPrefix("/api/a/"); return rest === "one"; }
+               function two(path: string) { const rest = path.stripPrefix("/api/b/"); return rest === "two"; }''': {("one", a), ("two", b)},
+            '''if (first) { const rest = path.stripPrefix("/api/a/"); if (rest === "one") {} }
+               else { const rest = path.stripPrefix("/api/b/"); if (rest === "two") {} }''': {("one", a), ("two", b)},
+            # Either prefix can be the one that was removed, so both routes exist.
+            'const rest = v1 ? path.stripPrefix("/api/a/") : path.stripPrefix("/api/b/"); if (rest === "one") {}': {("one", a), ("one", b)},
+            'let rest = path.stripPrefix("/api/a/"); if (v1) { rest = path.stripPrefix("/api/b/"); } if (rest === "one") {}':
+                {("one", a), ("one", b)},
+            'let rest = path.stripPrefix("/api/a/"); rest = path.stripPrefix("/api/b/"); if (rest === "one") {}': {("one", b)},
+            # A prefix in a variable, and a prefix that is removed in two steps.
+            'const base = "/api/a/"; const rest = path.stripPrefix(base); if (rest === "one") {}': {("one", a)},
+            'const below = path.stripPrefix("/api/a/"); const rest = below.stripPrefix("in/"); if (rest === "one") {}': {("one", a + "in/")},
+            'const rest = path.stripPrefix(`/api/a/${id}/`); if (rest === "one") {}': {("one", a + "{}/")},
+            'const rest = path.stripPrefix("/api/a/"); const row = record(rest.stripPrefix("in/"), "deals", "none");': {("in/deals", a)},
+            # Method tables, compared one by one, in a list or in a match.
+            'const key = method + " " + path.stripPrefix("/api/a/"); if (key === "GET one") {}': {("GET one", a)},
+            'const rest = path.stripPrefix("/api/a/"); const known = ["GET one", "GET two"].includes(`${method} ${rest}`);':
+                {("GET one", a), ("GET two", a)},
+            'const key = method + " " + path.stripPrefix("/api/a/"); match (key) { "GET one" => one(), _ => none() }': {("GET one", a)},
+        }
+        for source, routes in cases.items():
+            with self.subTest(source):
+                self.assertEqual(self.mounted(source), routes)
+
+    def test_relative_route_follows_the_calls_of_its_function(self):
+        table = 'export function trust(method: string, rest: string): string { return rest === "one" ? "one" : ""; }'
+        call = 'trust(method, path.stripPrefix("/api/a/"));'
+        self.assertEqual(self.mounted(table, call), {("one", "/api/a/")})
+        self.assertEqual(self.mounted(table, call, 'trust("GET", path.stripPrefix("/api/b/"));'), {("one", "/api/a/"), ("one", "/api/b/")})
+        # The method and the full path come from callers that show no prefix. The prefix of the route is still known.
+        route = '''export function route(method: string, request: string): boolean {
+            const path = pathOf(request);
+            const rest = path.stripPrefix("/api/a/");
+            return rest === "one" || ["GET two"].includes(method + " " + rest);
+        }'''
+        self.assertEqual(self.mounted(route, "route(verb, value);"), {("one", "/api/a/"), ("GET two", "/api/a/")})
+        self.write("blasto/b.blasto", "")
+        # One of the calls does not show its prefix.
+        self.assertEqual(self.mounted(table, call, "trust(method, other);"), {("one", "/api/a/"), ("one", "")})
+
+    def test_relative_route_with_an_unclear_mount_fails(self):
+        self.write("blasto/routes.blasto", 'if (path.startsWith("/api/admin/trust/") || path.startsWith("/api/billing/")) {}')
+        self.write("blasto/trust.blasto", 'if (key === "GET usage") {}')
+        self.spec("/api/admin/trust/audit", "/api/billing/usage")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: GET usage (blasto/trust.blasto) is not listed in the BlastoSpec. The prefix it is mounted under is unclear.", output)
+
     def test_missing_spec_or_pointer_fails(self):
         self.write("AGENTS.md", "No pointer.")
         self.assertEqual(self.check()[0], 1)
