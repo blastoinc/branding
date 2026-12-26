@@ -52,7 +52,9 @@ class BlastoRoutes(unittest.TestCase):
         self.assertEqual(found('if (key === "POST audit/:id/undo") {}'), {"POST audit/:id/undo"})
         self.assertEqual(found('if (rest === "invites/redeem" || rest === "") {}'), {"invites/redeem"})
         self.assertEqual(found('const row = record(rest.stripPrefix("billing/"), "products deals", "none");'), {"billing/products", "billing/deals"})
-        self.assertEqual(found('const part = record(rest, "tenants", "extend status");'), {"tenants", "{}/extend", "{}/status"})
+        self.assertEqual(found('const part = record(rest, "tenants", "extend status");'), {"tenants", "tenants/{}/extend", "tenants/{}/status"})
+        self.assertEqual(found('const row = record(rest.stripPrefix("billing/"), "products deals", "refund");'),
+                         {"billing/products", "billing/deals", "billing/products|deals/{}/refund"})
 
     def test_comments_and_assertions_are_not_routes(self):
         source = '''
@@ -177,7 +179,7 @@ class Enforcement(unittest.TestCase):
         self.spec(tenants, extend, deals)
         code, output = self.check()
         self.assertEqual(code, 0, output)
-        for paths, route in [((tenants, "/api/other/tenants/{id}/extend", deals), "{}/extend"),
+        for paths, route in [((tenants, "/api/other/tenants/{id}/extend", deals), "tenants/{}/extend"),
                              ((tenants, extend, "/api/other/billing/deals"), "billing/deals"),
                              ((tenants, extend, "/api/admin/deals"), "billing/deals"),
                              (("/api/other/tenants", extend, deals), "tenants")]:
@@ -186,6 +188,35 @@ class Enforcement(unittest.TestCase):
                 code, output = self.check()
                 self.assertEqual(code, 1, output)
                 self.assertIn(f"error: {route} (blasto/routes.blasto) is not listed", output)
+
+    def test_record_action_needs_an_entry_under_its_own_group(self):
+        mount = 'const rest = path.stripPrefix("/api/admin/");\n'
+        self.write("blasto/routes.blasto", mount + 'const row = record(rest.stripPrefix("billing/"), "deals", "refund");')
+        deals = "/api/admin/billing/deals"
+        # The same action under another group, or without the inner prefix, does not cover it.
+        for other in ["/api/admin/tenants/{id}/refund", "/api/admin/deals/{id}/refund"]:
+            with self.subTest(other):
+                self.spec(deals, other)
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn("error: billing/deals/{}/refund (blasto/routes.blasto) is not listed", output)
+        self.spec(deals, deals + "/{id}/refund")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+
+    def test_record_action_needs_an_entry_under_one_of_its_groups(self):
+        self.write("blasto/routes.blasto", '''
+            const rest = path.stripPrefix("/api/admin/");
+            const part = record(rest, "tenants licenses", "extend");
+        ''')
+        groups = ["/api/admin/tenants", "/api/admin/licenses"]
+        self.spec(*groups, "/api/admin/licenses/{id}/extend")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.spec(*groups, "/api/admin/codes/{id}/extend")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: tenants|licenses/{}/extend (blasto/routes.blasto) is not listed", output)
 
     def test_interpolated_prefix_matches_a_documented_parameter(self):
         self.write("blasto/routes.blasto", "if (path.startsWith(`/api/items/${id}/`)) {}")

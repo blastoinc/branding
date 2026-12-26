@@ -140,23 +140,27 @@ def blasto_routes(text):
         found += [("", m.group(1)) for m in re.finditer(pattern, code) if m.group(1) != "/"]
     # rest is what remains of a path after its prefix. record(rest, groups, actions) splits group/id/action.
     # record(rest.stripPrefix("billing/"), ...) removes one more prefix, which is part of the group's path.
+    # An action keeps that prefix and the groups of its record, as in billing/products|deals/{}/refund.
     for m in re.finditer(r"\brest\s*===?\s*" + QUOTE + r"([a-z][\w:/{}.-]*)" + QUOTE, code):
         found.append(("", m.group(1)))
     for m in re.finditer(r"\brecord\(([^,;]*),\s*\"([a-z -]+)\"\s*,\s*\"([a-z -]+)\"\s*\)", source):
         inner = "".join(re.findall(r"\bstripPrefix\(\s*" + QUOTE + r"([^\"'\x60\s]+)" + QUOTE, m.group(1)))
-        found += [("", inner + group) for group in m.group(2).split()]
-        found += [("", "{}/" + action) for action in m.group(3).split() if action != "none"]
+        groups = m.group(2).split()
+        found += [("", inner + group) for group in groups]
+        found += [("", inner + "|".join(groups) + "/{}/" + action) for action in m.group(3).split() if action != "none"]
     return found
 
 
 def listed(route, paths, mounts):
     """Whether the spec covers a route, a prefix that ends with *, or a route relative to its mount."""
-    method, _, p = route.rpartition(" ")
+    several = re.fullmatch(r"(.*?)([a-z-]+(?:\|[a-z-]+)+)(/\{\}/[a-z-]+)", route)
+    if several:
+        # A record does not say which of its groups take an action, so one of them must list it.
+        before, groups, after = several.groups()
+        return any(listed(before + group + after, paths, mounts) for group in groups.split("|"))
+    p = route.rpartition(" ")[2]
     if p.startswith("/"):
         return any(q.startswith(p[:-1]) for q in paths) if p.endswith("*") else p in paths
-    if not method and p.startswith("{}/"):
-        # A record action such as {}/extend follows a group that the route does not name.
-        return any(q.startswith(mount) and q[len(mount):].endswith("/" + p) for mount in mounts for q in paths)
     return any(listed(mount + p, paths, mounts) for mount in mounts)
 
 
