@@ -230,7 +230,7 @@ test("default apps carry the contract's names, schemes and descriptions", () => 
 test("descriptions are short, plain, formal and free of em dashes", () => {
   const jargon = /\b(RBAC|RPC|API|SSO|OIDC|MCP|LLM|tenants?|fleet|stack|orchestrat\w*|inquilinos?|flota|pila)\b/i;
   const informal = /\b(tú|tu|tus|ti|contigo|puedes|tienes|crea|elige|encuentra|administra|gestiona|ve|mira)\b/i;
-  const formal = /^(Elija|Cree|Encuentre|Administre) /;
+  const formal = /^((Cree|Encuentre|Administre) |Configuración y conexiones$)/; // an usted command, or a phrase without a verb
   for (const { id, description } of contract.apps) {
     for (const text of [description.en, description.es]) {
       assert.ok(text.length > 0 && text.length <= 50, `${id}: ${text}`);
@@ -241,6 +241,14 @@ test("descriptions are short, plain, formal and free of em dashes", () => {
     assert.match(description.es, formal);
     assert.doesNotMatch(description.es, informal);
   }
+});
+
+test("Blasto Core has the same plain subtitle in the contract, the kit and the spec", () => {
+  const subtitle = { en: "Settings and connections", es: "Configuración y conexiones" };
+  assert.deepEqual(contract.apps.find((app) => app.id === "core").description, subtitle);
+  assert.deepEqual(BlastoUI.getDefaultApps().find((app) => app.id === "core").descriptions, subtitle);
+  const rule = JSON.parse(read("spec/branding.blastospec")).invariants.find((entry) => entry.id === "app-switcher").rule;
+  for (const text of Object.values(subtitle)) assert.ok(rule.includes(text), text);
 });
 
 test("no em dashes in the kit, contract, spec or docs", () => {
@@ -473,4 +481,211 @@ test("sheet buttons still close at once, and other content does not", () => {
     assert.equal(p.sheet.hidden, true);
   }
   assert.equal(p.document.activeElement, p.trigger);
+});
+
+/* ---------- Markdown ---------- */
+const md = (text) => {
+  const html = BlastoUI.renderMarkdown(text);
+  assert.ok(html.startsWith('<div class="blasto-md">') && html.endsWith("</div>"));
+  return html.slice('<div class="blasto-md">'.length, -"</div>".length);
+};
+const rendersAs = (cases) => { for (const [text, html] of cases) assert.equal(md(text), html, JSON.stringify(text)); };
+
+/** Fails unless html is balanced and uses only the tags, attributes and link schemes the renderer may write. */
+function assertSafe(html, label) {
+  const attributes = {
+    div: /^ class="blasto-md(-table" tabindex="0)?"$/, pre: /^ tabindex="0"$/, code: /^( class="language-[\w+#.-]+")?$/, ol: /^( start="\d+")?$/,
+    th: /^( class="blasto-md-(left|center|right)")?$/, td: /^( class="blasto-md-(left|center|right)")?$/,
+    a: /^ href="(https?:\/\/[^\s"<>\\]+|mailto:[^\s"<>\\]+|\/(?!\/)[^\s"<>\\]*)"( title="[^"<>]*")?( target="_blank" rel="noopener noreferrer")?$/i,
+  };
+  const plain = /^(p|h[1-6]|strong|em|del|ul|li|blockquote|table|thead|tbody|tr|hr|br)$/;
+  const open = [];
+  const text = html.replace(/<(\/?)([a-z][a-z0-9]*)([^<>]*)>/g, (tag, closing, name, rest) => {
+    if (closing) assert.equal(open.pop() + rest, name, `${label}: unbalanced ${tag}`);
+    else {
+      assert.ok(plain.test(name) ? rest === "" : attributes[name]?.test(rest), `${label}: unexpected ${tag}`);
+      if (name !== "hr" && name !== "br") open.push(name);
+    }
+    return "";
+  });
+  assert.deepEqual(open, [], `${label}: unclosed tags`);
+  assert.doesNotMatch(text, /[<>"']/, `${label}: unescaped text`);
+  assert.doesNotMatch(text, /&(?!(amp|lt|gt|quot|#39);)/, `${label}: unescaped ampersand`);
+}
+
+const SAMPLE = `# Weekly **report**
+
+Intro with *italic*, ~~old~~, \`a < b\` and [docs](https://example.com/a_(b)?x=1&y=2 "Docs").
+Second line\\
+third line
+
+| Region | Total | Note |
+|:-------|------:|:----:|
+| North  | 1,200 | **up** |
+| South  | 900 | a \\| b |
+
+1. First
+   - nested __bold__
+     continued
+
+   \`\`\`js
+   if (a && b) { run("<b>"); }
+   \`\`\`
+2. Second
+
+> Quote with \`code\`
+> - and a list
+
+---
+
+~~~
+plain *text*
+~~~
+Done & dusted.`;
+
+test("markdown: headings", () => {
+  rendersAs([
+    ...[1, 2, 3, 4, 5, 6].map((n) => ["#".repeat(n) + " Title", `<h${n}>Title</h${n}>`]),
+    ["## Title ##", "<h2>Title</h2>"], ["# C#", "<h1>C#</h1>"], ["# **Bold** `x`", "<h1><strong>Bold</strong> <code>x</code></h1>"],
+    ["####### seven", "<p>####### seven</p>"], ["#hashtag", "<p>#hashtag</p>"], ["text\n## Next\nmore", "<p>text</p><h2>Next</h2><p>more</p>"],
+  ]);
+});
+
+test("markdown: bold, italic, strikethrough and inline code", () => {
+  rendersAs([
+    ["**a** __b__ *c* _d_ ~~e~~", "<p><strong>a</strong> <strong>b</strong> <em>c</em> <em>d</em> <del>e</del></p>"],
+    ["***both***", "<p><em><strong>both</strong></em></p>"], ["**a *b* c**", "<p><strong>a <em>b</em> c</strong></p>"],
+    ["*a **b** c*", "<p><em>a <strong>b</strong> c</em></p>"], ["~~**x**~~", "<p><del><strong>x</strong></del></p>"],
+    ["snake_case_name and 5 * 3 * 2", "<p>snake_case_name and 5 * 3 * 2</p>"], ["~one~ ~~~x", "<p>~one~ ~~~x</p>"],
+    ["**¿Qué?** **Sí**, señor", "<p><strong>¿Qué?</strong> <strong>Sí</strong>, señor</p>"],
+    ["`**raw** <i>`", "<p><code>**raw** &lt;i&gt;</code></p>"], ["`` a ` b ``", "<p><code>a ` b</code></p>"],
+    ["\\*literal\\* \\`x\\` C:\\dir", "<p>*literal* `x` C:\\dir</p>"], ["*a `b*` c*", "<p><em>a <code>b*</code> c</em></p>"],
+  ]);
+});
+
+test("markdown: paragraphs and line breaks", () => {
+  rendersAs([
+    ["", ""], [undefined, ""], [null, ""], [42, "<p>42</p>"], ["a\nb\n\n\nc", "<p>a\nb</p><p>c</p>"], ["a\r\n\r\nb\rc", "<p>a</p><p>b\nc</p>"],
+    ["a\\\nb", "<p>a<br>b</p>"], ["a  \nb", "<p>a  <br>\nb</p>"],
+  ]);
+});
+
+test("markdown: fenced code", () => {
+  rendersAs([
+    ["```js\nlet a = \"<b>\";\n\n  **x**\n```\nafter", '<pre tabindex="0"><code class="language-js">let a = &quot;&lt;b&gt;&quot;;\n\n  **x**\n</code></pre><p>after</p>'],
+    ["~~~\n```\n~~~", '<pre tabindex="0"><code>```\n</code></pre>'], ["````\n```\n````", '<pre tabindex="0"><code>```\n</code></pre>'],
+    ["```c++ title\nx\n```", '<pre tabindex="0"><code class="language-c++">x\n</code></pre>'], ["```\n\tx\n```", '<pre tabindex="0"><code>\tx\n</code></pre>'],
+    ["```\n```", '<pre tabindex="0"><code></code></pre>'],
+  ]);
+});
+
+test("markdown: pipe tables", () => {
+  const table = (head, body = "") => `<div class="blasto-md-table" tabindex="0"><table><thead><tr>${head}</tr></thead>${body && `<tbody>${body}</tbody>`}</table></div>`;
+  rendersAs([
+    ["| A | B | C | D |\n|---|:--|:-:|--:|\n| 1 | **2** | `3` | 4 |", table(
+      '<th>A</th><th class="blasto-md-left">B</th><th class="blasto-md-center">C</th><th class="blasto-md-right">D</th>',
+      '<tr><td>1</td><td class="blasto-md-left"><strong>2</strong></td><td class="blasto-md-center"><code>3</code></td><td class="blasto-md-right">4</td></tr>')],
+    ["Intro\nA | B\n--- | ---\n1 | 2\n\nafter", "<p>Intro</p>" + table("<th>A</th><th>B</th>", "<tr><td>1</td><td>2</td></tr>") + "<p>after</p>"],
+    ["|A|B|\n|-|-|\n|1|\n|1|2|3|\n|a \\| b||", table("<th>A</th><th>B</th>",
+      "<tr><td>1</td><td></td></tr><tr><td>1</td><td>2</td></tr><tr><td>a | b</td><td></td></tr>")],
+    ["a | b\nc | d", "<p>a | b\nc | d</p>"], ["| a | b |\n|---|\n\nx", "<p>| a | b |\n|---|</p><p>x</p>"],
+  ]);
+});
+
+test("markdown: lists", () => {
+  rendersAs([
+    ["- a\n- b", "<ul><li>a</li><li>b</li></ul>"], ["* a\n* b", "<ul><li>a</li><li>b</li></ul>"], ["+ a", "<ul><li>a</li></ul>"],
+    ["1. a\n2. b", "<ol><li>a</li><li>b</li></ol>"], ["3) a\n4) b", '<ol start="3"><li>a</li><li>b</li></ol>'],
+    ["- a\n  - b\n    1. c\n- d", "<ul><li>a<ul><li>b<ol><li>c</li></ol></li></ul></li><li>d</li></ul>"],
+    ["1. a\n  - b\n    - c\n2. d", "<ol><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li><li>d</li></ol>"],
+    ["- a\n\n- b", "<ul><li><p>a</p></li><li><p>b</p></li></ul>"], ["- a\n\n  more\n\nafter", "<ul><li><p>a</p><p>more</p></li></ul><p>after</p>"],
+    ["- a\nlazy\n- b", "<ul><li>a\nlazy</li><li>b</li></ul>"], ["text\n- a", "<p>text</p><ul><li>a</li></ul>"],
+    ["Built in\n2024. Then more", "<p>Built in\n2024. Then more</p>"],
+    ["1. a\n   ```sh\n   x\n     y\n   ```\n2. b", '<ol><li>a<pre tabindex="0"><code class="language-sh">x\n  y\n</code></pre></li><li>b</li></ol>'],
+  ]);
+});
+
+test("markdown: quotes and rules", () => {
+  rendersAs([
+    ["> a\n> b\n\nc", "<blockquote><p>a\nb</p></blockquote><p>c</p>"], ["> a\nlazy", "<blockquote><p>a\nlazy</p></blockquote>"],
+    ["> # T\n> - x\n>\n> > deep", "<blockquote><h1>T</h1><ul><li>x</li></ul><blockquote><p>deep</p></blockquote></blockquote>"],
+    ["a\n\n---\n\nb", "<p>a</p><hr><p>b</p>"], ["***", "<hr>"], ["_ _ _", "<hr>"], ["* * *", "<hr>"], ["--", "<p>--</p>"],
+  ]);
+});
+
+test("markdown: safe links", () => {
+  const external = ' target="_blank" rel="noopener noreferrer"';
+  rendersAs([
+    ["[a](https://example.com/x?a=1&b=2)", `<p><a href="https://example.com/x?a=1&amp;b=2"${external}>a</a></p>`],
+    ["[a](HTTP://example.com)", `<p><a href="HTTP://example.com"${external}>a</a></p>`],
+    ["[a](mailto:help@example.com)", '<p><a href="mailto:help@example.com">a</a></p>'], ["[**a**](/settings#x)", '<p><a href="/settings#x"><strong>a</strong></a></p>'],
+    ["[home](/)", '<p><a href="/">home</a></p>'], ['[a](/x "T \\" <b>")', '<p><a href="/x" title="T &quot; &lt;b&gt;">a</a></p>'],
+    ["[a](https://e.com/w_(x))", `<p><a href="https://e.com/w_(x)"${external}>a</a></p>`], ["[](/x)", '<p><a href="/x">/x</a></p>'],
+    ["**[a](/x)**", '<p><strong><a href="/x">a</a></strong></p>'], ["[x] and [y]", "<p>[x] and [y]</p>"],
+    ["[a [b](/x) c](/y)", '<p>[a <a href="/x">b</a> c](/y)</p>'],
+    ["![logo](https://e.com/i.png)", `<p><a href="https://e.com/i.png"${external}>logo</a></p>`], // images never load
+    ["[![badge](https://e.com/i.png)](/ci)", '<p><a href="/ci">badge</a></p>'],
+  ]);
+});
+
+test("markdown: unsafe link targets keep only their label", () => {
+  const targets = ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "javascript&#58;alert(1)", "java\\script:alert(1)", "<java\tscript:alert(1)>", "< javascript:alert(1)>",
+    "\u0001javascript:alert(1)", "data:text/html,x", "data:text/html;base64,PHNjcmlwdD4=", "vbscript:x", "file:///etc/passwd", "blob:https://e.com/1", "ftp://e.com",
+    "//evil.example", "/\\\\evil.example", "</\t/evil.example>", "https:evil", "https://", "relative", "#hash", "?q", "mailto:", "view-source:https://e.com"];
+  for (const target of targets) {
+    assert.equal(md(`[label](${target})`), "<p>label</p>", target);
+    assert.equal(md(`![label](${target})`), "<p>label</p>", target);
+  }
+});
+
+test("markdown: hostile input never becomes markup", () => {
+  rendersAs([["<script>alert('x')</script> & \"q\"", "<p>&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt; &amp; &quot;q&quot;</p>"], ["&lt;b&gt;", "<p>&amp;lt;b&amp;gt;</p>"]]);
+  const raw = ['<img src=x onerror=alert(1)>', '<svg/onload=alert(1)>', '"><script>alert(1)</script>', "' onmouseover='alert(1)", '<a href="javascript:alert(1)">x</a>', "</code></pre><script>", "<!--", "\u0000<b>"];
+  const places = [(x) => x, (x) => `# ${x}`, (x) => `**${x}**`, (x) => `\`${x}\``, (x) => `\`\`\`${x}\n${x}\n\`\`\``, (x) => `~~~js" ${x}\n${x}`, (x) => `| ${x} | b |\n|---|---|\n| ${x} | ${x} |`,
+    (x) => `- ${x}\n  1. ${x}`, (x) => `> ${x}`, (x) => `[${x}](/ok)`, (x) => `[a](/ok "${x}")`, (x) => `[a](/ok '${x}')`, (x) => `[a](https://e.com/${x})`, (x) => `[a](<https://e.com/${x}>)`, (x) => `![${x}](/${x})`];
+  for (const payload of raw) for (const place of places) assertSafe(BlastoUI.renderMarkdown(place(payload)), place(payload));
+});
+
+test("markdown: every prefix of a streaming reply is safe and balanced", () => {
+  for (let end = 0; end <= SAMPLE.length; end++) assertSafe(BlastoUI.renderMarkdown(SAMPLE.slice(0, end)), JSON.stringify(SAMPLE.slice(Math.max(0, end - 30), end)));
+  const html = md(SAMPLE);
+  for (const part of ["<h1>Weekly <strong>report</strong></h1>", "<em>italic</em>", "<del>old</del>", "<code>a &lt; b</code>", ' title="Docs"', "<br>third line", '<td class="blasto-md-center">a | b</td>',
+    "<strong>bold</strong>", 'run(&quot;&lt;b&gt;&quot;)', "<blockquote>", "<hr>", "<code>plain *text*\n</code>", "<p>Done &amp; dusted.</p>"]) assert.ok(html.includes(part), part);
+});
+
+test("markdown: partial blocks and inline marks", () => {
+  const head = '<div class="blasto-md-table" tabindex="0"><table><thead><tr><th>A</th><th>B</th></tr></thead>';
+  rendersAs([
+    ["```js\nlet a", '<pre tabindex="0"><code class="language-js">let a\n</code></pre>'], ["```", '<pre tabindex="0"><code></code></pre>'], ["- a\n  ```\n  x", '<ul><li>a<pre tabindex="0"><code>x\n</code></pre></li></ul>'],
+    ["| A | B |", "<p>| A | B |</p>"], ...["|", "|-", "|---|", "|---|-", "|---|---|"].map((rule) => ["| A | B |\n" + rule, head + "</table></div>"]),
+    ["| A | B |\n|---|---|\n| 1", head + "<tbody><tr><td>1</td><td></td></tr></tbody></table></div>"],
+    ["| A | B |\n|---|---|\n| **1", head + "<tbody><tr><td>**1</td><td></td></tr></tbody></table></div>"],
+    ["a **b", "<p>a **b</p>"], ["a *b", "<p>a *b</p>"], ["~~a", "<p>~~a</p>"], ["`a <b", "<p>`a &lt;b</p>"], ["**a *b*", "<p>**a <em>b</em></p>"], ["**a*", "<p>*<em>a</em></p>"],
+    ["[a", "<p>[a</p>"], ["[a](", "<p>[a](</p>"], ["[a](https://e.c", "<p>[a](https://e.c</p>"], ['[a](/x "t', "<p>[a](/x &quot;t</p>"], ["[**a**](/x", "<p>[<strong>a</strong>](/x</p>"], ["a\\", "<p>a\\</p>"],
+  ]);
+});
+
+test("markdown: random input stays safe, and hostile sizes stay fast", () => {
+  let seed = 7;
+  const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const parts = ["*", "**", "_", "~~", "`", "```", "[", "](", ")", "![", "/x", "https://e.c", "javascript:", "<", ">", '"', "'", "&", "|", "|-|-|", "\n", "\n\n", "- ", "1. ", "> ", "# ", "    ", "\t", "\\", "a", "b c", " "];
+  for (let i = 0; i < 5000; i++) {
+    const text = Array.from({ length: 1 + random(25) }, () => parts[random(parts.length)]).join("");
+    assertSafe(BlastoUI.renderMarkdown(text), JSON.stringify(text));
+  }
+  const started = Date.now();
+  for (const text of ["*a ", "a* ", "*a_ ", "[", "[a](b", "[a](<b", '[a](b "', ">", "- a ", "a|b\n", "- a\n\n"]) assert.ok(BlastoUI.renderMarkdown(text.repeat(20000)).length);
+  const wide = 5000; // a wide header must not multiply with many short rows
+  assert.ok(BlastoUI.renderMarkdown("|a".repeat(wide) + "\n" + "|-".repeat(wide) + "\n" + "|x\n".repeat(wide)).length < 5e6);
+  assert.ok(Date.now() - started < 10000, "no quadratic blowup");
+});
+
+test("markdown: styles exist and use only theme tokens for color", () => {
+  const css = read("ui/blasto-ui.css");
+  const rules = css.split("\n").filter((line) => line.includes(".blasto-md")).join("\n");
+  assert.match(rules, /\.blasto-md-table \{[^}]*overflow-x: auto/);
+  for (const name of [".blasto-md ", ".blasto-md-center", ".blasto-md-right"]) assert.ok(rules.includes(name), name);
+  const block = css.slice(css.indexOf("/* ---------- Markdown"), css.indexOf("/* ---------- Toasts"));
+  assert.doesNotMatch(block, /#[0-9a-f]{3,8}\b|rgba?\(/i);
+  for (const [, token] of block.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(css.includes(`  ${token}:`), token);
 });

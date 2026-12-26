@@ -24,7 +24,7 @@ Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Gr
 | [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json) | Cross-App Switcher v1 app catalog, EN/ES descriptions, layout, signed-out fallback, handoff rules, EN/ES copy and entitlements response schema |
 | `BRAND_GUIDELINES.md` | Official color palette, typography, logo clearspace/don'ts, platform badge rules, and EN/ES `usted` voice standards |
 | `tokens/` | `brand-tokens.json` and `brand-tokens.css` 2.0.0: 06 Light (Iridescent Horizon) and 03 Dark (Dusk Atelier) tokens, module accents, status colors and the `theme_preference` contract |
-| `ui/` | Shared primitives 2.1.0 for every module: `blasto-ui.css`, `blasto-ui.js`, `theme-head-snippet.html` and `version.json` |
+| `ui/` | Shared primitives 2.2.0 for every module: `blasto-ui.css`, `blasto-ui.js`, `theme-head-snippet.html` and `version.json` |
 | `logos/` | Speed-B square marks (light, dark, solid, transparent), horizontal lockups (`Blasto` & `Blasto Inc`), `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, PWA icons, and `og-image-{light,dark}.png` (06 Light and 03 Dark Dusk Atelier) |
 | `repo-icons/` | Individual `<repo>.svg` + `<repo>-512.png` icons for all 18 `blastoinc` repos + `repo-icons-sheet.png` |
 | `social-previews/` | Individual `<repo>-social.png` (1280×640) GitHub social preview banners for all 18 repos + `repo-banners-sheet.png`, on the 03 Dark (Dusk Atelier) palette |
@@ -108,12 +108,14 @@ form.addEventListener('submit', (event) => {
 const strip = BlastoUI.statusStrip.create(card, { kind: 'neutral', label: 'Idle' });
 BlastoUI.statusStrip.update(strip, { kind: 'info', label: 'Rolling out', progress: 25, timestamp: new Date() });
 BlastoUI.toast('Rollout started', { kind: 'success' });
+reply.innerHTML = BlastoUI.renderMarkdown(textSoFar); // call again as more text streams in
 BlastoUI.checkOverflow(); // development only
 ```
 
 - `runAction` expects the task to reject on failure, so make API helpers throw on non-2xx responses. An error's `status` and `requestId` appear under *Details*.
 - `initAppSwitcher` finds the current app from `<html data-module>`, then the hostname, or takes `currentApp`. Icons load from `/repo-icons/<id>.svg`; pass `iconBase` if the app serves them elsewhere. Pass `lang` if it differs from `<html lang>`.
 - An empty or missing `apps` list shows `BlastoUI.getDefaultApps()`. `*.dev.blasto.dev` pages link only to development and all other pages link only to production. A list with exactly one app hides the switcher, as the contract requires, so do not pass a one-app list for signed-out visitors.
+- `renderMarkdown` returns an HTML string in a `.blasto-md` wrapper that is safe for `innerHTML`. It supports headings, bold, italic, strikethrough, inline and fenced code, pipe tables, lists, quotes, rules and links. Raw HTML shows as text, images become links, and a link that is not `https:`, `http:`, `mailto:` or a `/` path keeps only its label. Do not decode or edit the result before inserting it.
 - In React, render the button, `<div ref={list} />` and nothing inside them, call `initAppSwitcher({ trigger, navList, apps })` in an effect and return `() => switcher.destroy()`. For custom rows, use `BlastoUI.sortSwitcherApps(apps, { lang })`, which fills in `description`.
 - Same-tab links in `.blasto-nav-sheet` open through `location.assign`, because iPhone Safari drops a navigation whose link is hidden during the tap. A router keeps control by calling `preventDefault()` on the click. New-tab clicks, downloads and `#` links keep the browser's behavior.
 - The kit does not reset the page margin. Set `body { margin: 0 }` so the top bar reaches the edges.
