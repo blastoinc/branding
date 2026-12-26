@@ -105,7 +105,18 @@ def spec_paths(text):
 def blasto_code(text):
     """Drop comments and top-level test(...) assertions, which also name routes that must not exist."""
     text = re.sub(STRING + r"|//[^\n]*|/\*.*?\*/", lambda m: "" if m.group(0).startswith("/") else m.group(0), text, flags=re.S)
-    return re.sub(r"^test\((?:" + STRING + r"|[^\"'\x60;])*;", "", text, flags=re.M)
+    depth = 0
+
+    def assertion(m):
+        nonlocal depth
+        # An indented test(...) in a block is an ordinary call, and its routes count.
+        if m.group(0).startswith("test(") or (depth == 0 and m.group(0).lstrip(" \t").startswith("test(")):
+            return ""
+        shape = re.sub(STRING, "", m.group(0), flags=re.S)
+        depth += shape.count("{") - shape.count("}")
+        return m.group(0)
+
+    return re.sub(STRING + r"|[{}]|^[ \t]*test\((?:" + STRING + r"|[^\"'\x60;])*;", assertion, text, flags=re.M | re.S)
 
 
 class Source:
@@ -122,6 +133,12 @@ class Source:
             body = self.shape.find("{", params[-1][1]) + 1
             if body:
                 self.functions.append((m.group(1), names, body, self.end(body)))
+        # The bodies that can run more than once: functions, arrow functions and loops.
+        self.repeated = [f[2:] for f in self.functions]
+        for m in re.finditer(r"(?<!\w)\([^()]*\)\s*(?::[^={}]*)?=>\s*\{|\b(?:for|while|loop|do)\b", self.shape):
+            body = m.end() if m.group(0).endswith("{") else self.end(m.end(), "{;") + 1
+            if self.shape[body - 1:body] == "{":
+                self.repeated.append((body, self.end(body)))
 
     @staticmethod
     def blank(m):
@@ -159,17 +176,58 @@ class Source:
                 return False
         return True
 
+    def matches(self):
+        """The (subject start, subject end, body start, body end) of every match."""
+        for m in re.finditer(r"\bmatch\s*\(", self.shape):
+            subject = self.end(m.end())
+            arms = re.match(r"\)\s*\{", self.shape[subject:])
+            if arms:
+                yield m.end(), subject, subject + arms.end(), self.end(subject + arms.end())
+
+    def else_end(self, start):
+        """The end of what follows an else, including the rest of an else if chain."""
+        while True:
+            chained = re.match(r"\s*if\b", self.shape[start:])
+            stop = self.end(start, "{;")
+            if self.shape[stop:stop + 1] == "{":
+                stop = self.end(stop + 1)
+            more = chained and re.match(r"[;}]\s*else\b", self.shape[stop:])
+            if not more:
+                return stop
+            start = stop + more.end()
+
+    def exclusive(self, start, end, pos, since):
+        """Whether the assignment at start:end is in another branch than pos, so that it cannot have run before pos.
+
+        since is where the variable last got a value for certain. An earlier pass through a repeated body that
+        starts after it can have taken the other branch.
+        """
+        if any(since < body <= start and pos < stop for body, stop in self.repeated):
+            return False
+        for _, _, body, stop in self.matches():
+            if body <= start and pos < stop:
+                arms = self.arguments(body)
+                if [a <= start < b for a, b in arms] != [a <= pos < b for a, b in arms]:
+                    return True
+        # Go outwards through the blocks that have closed before pos.
+        while end < pos:
+            other = re.match(r"[;}]\s*else\b", self.shape[end:])
+            if other and end + other.end() <= pos < self.else_end(end + other.end()):
+                return True
+            end = self.end(end + 1)
+        return False
+
     def values(self, name, pos):
         """The ranges of the values that a variable can hold at pos, and the (function, index) it is a parameter of."""
         owner = max((f for f in self.functions if name in f[1] and f[2] <= pos < f[3]), key=lambda f: f[2], default=None)
-        first = owner[2] if owner else 0
+        first = since = owner[2] if owner else 0
         found = []
         for m in re.finditer(r"(\b(?:const|let|var)\s+)?(?<![\w.])" + name + r"\b(?:\s*:[^=;(){}]*)?\s*=(?![=>])", self.shape[:pos]):
             value = (m.end(), self.end(m.end(), ";"))
-            if m.start() < first or value[1] > pos:
+            if m.start() < first or value[1] > pos or self.exclusive(m.start(), value[1], pos, since):
                 continue
             if self.visible(m.start(), pos):
-                found, owner = [value], None
+                found, owner, since = [value], None, m.start()
             elif not m.group(1):
                 # An assignment in a block that has closed may or may not have run.
                 found.append(value)
@@ -187,12 +245,22 @@ class Source:
         listed_in = re.match(r"\]\s*\.includes\(", self.shape[close:])
         if listed_in:
             return close + listed_in.end(), self.end(close + listed_in.end())
-        for m in re.finditer(r"\bmatch\s*\(", self.shape[:start]):
-            subject = self.end(m.end())
-            arms = re.match(r"\)\s*\{", self.shape[subject:])
-            if arms and subject + arms.end() <= start < self.end(subject + arms.end()):
-                return m.end(), subject
+        for subject, subject_end, body, body_end in self.matches():
+            if body <= start < body_end:
+                return subject, subject_end
         return None
+
+    def equated(self, name, value):
+        """Whether a variable is compared as a whole somewhere, while it can hold the value in that range."""
+        for m in re.finditer(r"(?<![\w.])" + name + r"\b", self.shape):
+            before, after = self.code[:m.start()], self.code[m.end():]
+            whole = (re.search(r"[!=]==?\s*$", before) and not re.match(r"\s*[+.(\[]", after)
+                     or re.match(r"\s*[!=]==?", after) and not re.search(r"\+\s*$", before)
+                     or re.search(r"[\[,]\s*$", before) and re.match(r"\s*[,\]]", after)
+                     and re.match(r"\]\s*\.includes\(", self.shape[self.end(m.end()):]))
+            if whole and value in self.values(name, m.start())[0]:
+                return True
+        return False
 
 
 def value_mounts(sources, source, span, seen=frozenset()):
@@ -279,14 +347,26 @@ def blasto_table(source):
     name = r"(?:\w+\.)*(?:pathname|path)\b"
 
     # Prefix guards are not routes themselves. Take them out before reading whole literals.
-    def prefix(m):
+    def prefix(m, start, end):
         method, p = m.group(1) or "", m.group(2)
         if (method or p.startswith("/")) and p != "/":
-            found.append((method, p + "*", source.compared(m.start(2) - len(method and method + " ") - 1, m.end())))
+            found.append((method, p + "*", source.compared(start, end)))
         # Keep the length, so that positions still match the source.
         return " " * len(m.group(0))
 
-    code = re.sub(r"\b(?:startsWith|stripPrefix)\(\s*" + QUOTE + "(?:(" + METHODS + r") )?([^\"'\x60\s]+)" + QUOTE, prefix, code)
+    call = r"\b(?:startsWith|stripPrefix)\(\s*"
+    literal = QUOTE + "(?:(" + METHODS + r") )?([^\"'\x60\s]+)" + QUOTE
+    code = re.sub(call + literal, lambda m: prefix(m, m.start(2) - len(m.group(1) and m.group(1) + " " or "") - 1, m.end()), code)
+    # The prefix can also be in a variable. Its string stays a route when the variable is compared as a whole too.
+    for m in re.finditer(call + r"(\w+)\s*\)", source.shape):
+        if source.code[m.start():m.end()] != m.group(0):
+            continue
+        for start, end in source.values(m.group(1), m.start(1))[0]:
+            held = re.fullmatch(r"\s*" + literal + r"\s*", source.code[start:end])
+            if held:
+                blank = prefix(held, *m.span(1))
+                if not source.equated(m.group(1), (start, end)):
+                    code = code[:start] + blank + code[end:]
     for m in re.finditer(QUOTE + "(" + METHODS + r") (/?[^\"'\x60\s]+|/)" + QUOTE, code):
         found.append((m.group(1), m.group(2), source.compared(m.start(), m.end())))
     for m in re.finditer(r"@(" + METHODS + r")\(\s*" + QUOTE + path + QUOTE, code, re.I):

@@ -68,6 +68,37 @@ if (path === "/api/after") {}
         '''
         self.assertEqual(found(source), {"/api/real", "/api/after"})
 
+    def test_indented_top_level_assertions_are_not_routes(self):
+        for indent in ["", "    ", "\t", " \t "]:
+            with self.subTest(indent):
+                source = indent + 'test(route("GET /api/absent") === "missing");\n' + indent + 'if (path === "/api/after") {}'
+                self.assertEqual(found(source), {"/api/after"})
+                source = 'function one() { return "}"; }\n' + indent + 'test(route("GET /api/absent; {") ===\n  "missing");'
+                self.assertEqual(found(source), set())
+        # A call in a block is not a top-level assertion, and neither is the text of a string.
+        self.assertEqual(found('function one() {\n    test(path === "/api/real");\n}'), {"/api/real"})
+        self.assertEqual(found('const help = `\n  test(`; if (path === "/api/real") {}'), {"/api/real"})
+
+    def test_prefix_variables_are_not_routes(self):
+        cases = {
+            'const base = "/api/a/"; const rest = path.stripPrefix(base); if (rest === "one") {}': {"/api/a/*", "one"},
+            'const base: string = "/api/a/"; if (path.startsWith(base)) { const rest = path.stripPrefix(base); }': {"/api/a/*"},
+            'const base = "GET /api/a/"; if (action.startsWith(base)) {}': {"GET /api/a/*"},
+            'const base = `/api/a/${id}/`; if (path.startsWith(base)) {}': {"/api/a/${id}/*"},
+            'const base = "/api/a/"; const rest = path.stripPrefix(base); if (path === base + "one") {}': {"/api/a/*"},
+            # The variable names an endpoint as well.
+            'const base = "/api/a"; if (path === base || path.startsWith(base)) {}': {"/api/a", "/api/a*"},
+            'const base = "/api/a"; if (base === path || path.startsWith(base)) {}': {"/api/a", "/api/a*"},
+            'const base = "/api/a"; if ([base, other].includes(path) || path.startsWith(base)) {}': {"/api/a", "/api/a*"},
+            # Another variable of the same name is not the prefix.
+            '''function one() { const base = "/api/a/"; return path.stripPrefix(base); }
+               function two() { const base = "/api/b"; return path === base; }''': {"/api/a/*", "/api/b"},
+            'const base = "/api/a/"; const other = "/api/b"; const rest = path.stripPrefix(base);': {"/api/a/*", "/api/b"},
+        }
+        for source, routes in cases.items():
+            with self.subTest(source):
+                self.assertEqual(found(source), routes)
+
     def test_code_routes_skips_commented_out_routes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -298,6 +329,67 @@ class Enforcement(unittest.TestCase):
         for source, routes in cases.items():
             with self.subTest(source):
                 self.assertEqual(self.mounted(source), routes)
+
+    def test_relative_route_ignores_assignments_in_other_branches(self):
+        a, b = "/api/a/", "/api/b/"
+        start = 'let rest = path.stripPrefix("/api/a/"); '
+        other = 'rest = path.stripPrefix("/api/b/");'
+        check = 'if (rest === "one") {}'
+        cases = {
+            "if (v1) { OTHER } else { CHECK }": {a},
+            "if (v1) { OTHER } else if (v2) { CHECK }": {a},
+            'if (v1) { OTHER } else if (rest === "one") {}': {a},
+            "if (v1) { OTHER } else if (v2) { log(); } else { CHECK }": {a},
+            "if (v1) { log(); } else if (v2) { OTHER } else { CHECK }": {a},
+            "if (v1) { if (v2) { OTHER } } else { if (v3) { CHECK } }": {a},
+            "if (v1) OTHER else { CHECK }": {a},
+            'match (kind) { "x" => { OTHER }, _ => { CHECK } }': {a},
+            # These can run one after the other.
+            "if (v1) { OTHER } CHECK": {a, b},
+            "if (v1) { OTHER } else { log(); } CHECK": {a, b},
+            "if (v1) { OTHER } if (v2) { log(); } else { CHECK }": {a, b},
+            "if (v1) { if (v2) { OTHER } else { log(); } CHECK }": {a, b},
+            "if (v1) { log(); } else { if (v2) { OTHER } CHECK }": {a, b},
+            'match (kind) { "x" => { if (v1) { OTHER } CHECK }, _ => none() }': {a, b},
+            # An earlier pass through a loop can have taken the other branch, unless each pass starts over.
+            "for (const item of items) { if (v1) { OTHER } else { CHECK } }": {a, b},
+            "while (more()) { if (v1) { OTHER } else { CHECK } }": {a, b},
+            "items.forEach((item) => { if (v1) { OTHER } else { CHECK } });": {a, b},
+            'for (const item of items) { rest = path.stripPrefix("/api/a/"); if (v1) { OTHER } else { CHECK } }': {a},
+        }
+        for source, mounts in cases.items():
+            with self.subTest(source):
+                source = start + source.replace("OTHER", other).replace("CHECK", check)
+                self.assertEqual(self.mounted(source), {("one", mount) for mount in mounts})
+
+    def test_prefix_variable_needs_no_entry_of_its_own(self):
+        self.write("blasto/routes.blasto", 'const base = "/api/a/"; const rest = path.stripPrefix(base); if (rest === "one") {}')
+        self.spec("/api/a/one")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.spec("/api/a/two")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/a/.", output)
+
+    def test_other_branch_needs_no_entry(self):
+        self.write("blasto/routes.blasto", '''
+            let rest = path.stripPrefix("/api/a/");
+            if (v1) { rest = path.stripPrefix("/api/b/"); if (rest === "two") {} } else { if (rest === "one") {} }
+        ''')
+        self.spec("/api/a/one", "/api/b/two")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.spec("/api/a/two", "/api/b/one")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: one (blasto/routes.blasto) is not listed in the BlastoSpec under /api/a/.", output)
+        self.assertIn("error: two (blasto/routes.blasto) is not listed in the BlastoSpec under /api/b/.", output)
+
+    def test_indented_assertion_needs_no_entry(self):
+        self.write("blasto/routes.blasto", '    test(route("GET /api/absent") === "missing");')
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
 
     def test_relative_route_follows_the_calls_of_its_function(self):
         table = 'export function trust(method: string, rest: string): string { return rest === "one" ? "one" : ""; }'
