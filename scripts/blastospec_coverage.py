@@ -114,7 +114,7 @@ def blasto_routes(text):
     A path that ends with * is a prefix. A path without a leading slash belongs to a route
     table that is mounted elsewhere, such as "GET approvals" under /api/admin/trust/.
     """
-    code = blasto_code(text)
+    code = source = blasto_code(text)
     found = []
     path = r"(/[^\"'\x60\s]*)"
     name = r"(?:\w+\.)*(?:pathname|path)\b"
@@ -139,11 +139,13 @@ def blasto_routes(text):
                     QUOTE + path + QUOTE + r"(?=\s*(?:\|[^=;{}]*)?=>)"]:
         found += [("", m.group(1)) for m in re.finditer(pattern, code) if m.group(1) != "/"]
     # rest is what remains of a path after its prefix. record(rest, groups, actions) splits group/id/action.
+    # record(rest.stripPrefix("billing/"), ...) removes one more prefix, which is part of the group's path.
     for m in re.finditer(r"\brest\s*===?\s*" + QUOTE + r"([a-z][\w:/{}.-]*)" + QUOTE, code):
         found.append(("", m.group(1)))
-    for m in re.finditer(r"\brecord\([^,;]*,\s*\"([a-z -]+)\"\s*,\s*\"([a-z -]+)\"\s*\)", code):
-        found += [("", group) for group in m.group(1).split()]
-        found += [("", "{}/" + action) for action in m.group(2).split() if action != "none"]
+    for m in re.finditer(r"\brecord\(([^,;]*),\s*\"([a-z -]+)\"\s*,\s*\"([a-z -]+)\"\s*\)", source):
+        inner = "".join(re.findall(r"\bstripPrefix\(\s*" + QUOTE + r"([^\"'\x60\s]+)" + QUOTE, m.group(1)))
+        found += [("", inner + group) for group in m.group(2).split()]
+        found += [("", "{}/" + action) for action in m.group(3).split() if action != "none"]
     return found
 
 
@@ -152,9 +154,10 @@ def listed(route, paths, mounts):
     method, _, p = route.rpartition(" ")
     if p.startswith("/"):
         return any(q.startswith(p[:-1]) for q in paths) if p.endswith("*") else p in paths
-    if method:
-        return any(listed(mount + p, paths, mounts) for mount in mounts)
-    return any(q.endswith("/" + p) for q in paths)
+    if not method and p.startswith("{}/"):
+        # A record action such as {}/extend follows a group that the route does not name.
+        return any(q.startswith(mount) and q[len(mount):].endswith("/" + p) for mount in mounts for q in paths)
+    return any(listed(mount + p, paths, mounts) for mount in mounts)
 
 
 def code_routes(root):

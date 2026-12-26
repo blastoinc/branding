@@ -51,7 +51,7 @@ class BlastoRoutes(unittest.TestCase):
     def test_relative_tables(self):
         self.assertEqual(found('if (key === "POST audit/:id/undo") {}'), {"POST audit/:id/undo"})
         self.assertEqual(found('if (rest === "invites/redeem" || rest === "") {}'), {"invites/redeem"})
-        self.assertEqual(found('const row = record(rest.stripPrefix("billing/"), "products deals", "none");'), {"products", "deals"})
+        self.assertEqual(found('const row = record(rest.stripPrefix("billing/"), "products deals", "none");'), {"billing/products", "billing/deals"})
         self.assertEqual(found('const part = record(rest, "tenants", "extend status");'), {"tenants", "{}/extend", "{}/status"})
 
     def test_comments_and_assertions_are_not_routes(self):
@@ -155,6 +155,38 @@ class Enforcement(unittest.TestCase):
         self.spec("/api/admin/trust/usage")
         self.assertEqual(self.check()[0], 0)
 
+    def test_methodless_relative_route_needs_an_entry_under_a_mount(self):
+        self.write("blasto/routes.blasto", 'if (path.startsWith("/api/admin/trust/")) {}')
+        self.write("blasto/trust.blasto", 'if (rest === "invites/redeem") {}')
+        # The audit entry covers the prefix. The same suffix under another path does not cover the route.
+        self.spec("/api/admin/trust/audit", "/api/other/invites/redeem")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("invites/redeem (blasto/trust.blasto) is not listed", output)
+        self.spec("/api/admin/trust/audit", "/api/admin/trust/invites/redeem")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+
+    def test_record_routes_need_entries_under_a_mount(self):
+        self.write("blasto/routes.blasto", '''
+            const rest = path.stripPrefix("/api/admin/");
+            const part = record(rest, "tenants", "extend");
+            const row = record(rest.stripPrefix("billing/"), "deals", "none");
+        ''')
+        tenants, extend, deals = "/api/admin/tenants", "/api/admin/tenants/{id}/extend", "/api/admin/billing/deals"
+        self.spec(tenants, extend, deals)
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        for paths, route in [((tenants, "/api/other/tenants/{id}/extend", deals), "{}/extend"),
+                             ((tenants, extend, "/api/other/billing/deals"), "billing/deals"),
+                             ((tenants, extend, "/api/admin/deals"), "billing/deals"),
+                             (("/api/other/tenants", extend, deals), "tenants")]:
+            with self.subTest(paths):
+                self.spec(*paths)
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn(f"error: {route} (blasto/routes.blasto) is not listed", output)
+
     def test_interpolated_prefix_matches_a_documented_parameter(self):
         self.write("blasto/routes.blasto", "if (path.startsWith(`/api/items/${id}/`)) {}")
         self.spec("/api/items/{id}/download")
@@ -176,6 +208,15 @@ class Enforcement(unittest.TestCase):
         code, output = self.check()
         self.assertEqual(code, 1, output)
         self.assertIn("GET usage (blasto/trust.blasto) is not listed", output)
+
+    def test_method_route_that_starts_with_a_parameter_follows_its_mount(self):
+        self.write("blasto/routes.blasto", 'if (path.startsWith("/api/audit/")) {}')
+        self.write("blasto/audit.blasto", 'if (key === "POST :id/undo") {}')
+        self.spec("/api/audit/{id}/undo")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.spec("/api/audit/other/{id}/undo")
+        self.assertEqual(self.check()[0], 1)
 
     def test_missing_spec_or_pointer_fails(self):
         self.write("AGENTS.md", "No pointer.")
