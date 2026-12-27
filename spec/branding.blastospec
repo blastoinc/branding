@@ -105,7 +105,7 @@
     "sourceOfTruth": "Employee/user profile in Core"
   },
   "ui": {
-    "version": "2.4.0",
+    "version": "2.4.1",
     "global": "window.BlastoUI",
     "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "confirmDialog", "promptDialog", "initNavSheet", "openNavSheet", "closeNavSheet", "isSameTabNavigation", "APP_SWITCHER_ORDER", "getDefaultApps", "sortSwitcherApps", "renderSwitcherItems", "initAppSwitcher", "statusStrip", "renderMarkdown", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
     "components": [".blasto-topbar", ".blasto-header", ".blasto-topbar-menu", ".blasto-topbar-brand", ".blasto-topbar-name", ".blasto-topbar-title", ".blasto-topbar-spacer", ".blasto-topbar-actions", ".blasto-topbar-account", ".blasto-app-switcher", ".blasto-app-switcher-btn", ".blasto-app-menu", ".blasto-app-list", ".blasto-app-item", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".blasto-md", ".blasto-md-table", ".blasto-dialog", ".blasto-signin", ".blasto-signin-card", ".blasto-signin-links", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
@@ -116,7 +116,7 @@
       "desktop": ["app switcher", "app logo and name", "page title (optional)", "spacer", "page actions", "account or Sign out"],
       "mobile": ["menu button", "app logo and title", "compact actions", "account or Sign out"]
     },
-    "dialogs": "confirmDialog and promptDialog replace window.confirm and window.prompt. Escape, Cancel and closing count as no. With danger, Cancel gets the focus. An app's own shortcuts and form listeners never see events from inside the dialog. Messages are always shown as plain text.",
+    "dialogs": "confirmDialog and promptDialog replace window.confirm and window.prompt. Escape, Cancel and closing count as no. The dialog handles Escape itself, so a repeated Escape never closes the dialog behind it. With danger, Cancel gets the focus. An app's own shortcuts and form listeners never see events from inside the dialog. Messages are always shown as plain text.",
     "signIn": {
       "layout": "One left-aligned card, at most 440px wide, centered near the top of the page",
       "order": ["heading", "one short sentence (optional)", "error, when there is one", "form (Core only)", "primary button at full width", "links"],

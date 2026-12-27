@@ -1,4 +1,4 @@
-/*! Blasto UI 2.4.0: shared browser helpers. Vendored from blastoinc/branding/ui; do not edit copies.
+/*! Blasto UI 2.4.1: shared browser helpers. Vendored from blastoinc/branding/ui; do not edit copies.
     Classic script, no dependencies. Exposes window.BlastoUI. Pair with blasto-ui.css.
     Node can load it too (module.exports, or globalThis.BlastoUI from an ES module) for tests and server rendering. */
 (function (window, document) {
@@ -402,6 +402,12 @@
       }
       ["click", "keydown", "keyup", "input", "change", "submit"].forEach(function (type) {
         dialog.addEventListener(type, function (event) { event.stopPropagation(); });
+      });
+      // Left to itself, a browser can answer a quick second Escape by closing the dialog behind this one too.
+      dialog.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape" || event.isComposing) return;
+        event.preventDefault();
+        finish(false);
       });
       cancel.addEventListener("click", function () { finish(false); });
       form.addEventListener("submit", function (event) { event.preventDefault(); finish(true); });
@@ -1455,7 +1461,7 @@
   }
 
   window.BlastoUI = {
-    version: "2.4.0",
+    version: "2.4.1",
     runAction: runAction,
     toast: toast,
     setFormDirty: setFormDirty,

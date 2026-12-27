@@ -438,7 +438,7 @@ test("Cancel, Escape and closing count as no, and the app behind sees nothing", 
 
   const escaped = dialogPage((ui) => ui.confirmDialog("Delete it?"));
   key(escaped, "Escape");
-  escaped.dialog.close(); // what the browser does on Escape
+  assert.equal(escaped.dialog.open, false); // the kit answers, so the browser cannot close the dialog behind it as well
   assert.equal(await escaped.answer, false);
   assert.deepEqual([...cancelled.seen, ...escaped.seen], []);
 });
