@@ -729,6 +729,10 @@ test("markdown: typed web addresses become links", () => {
     ["http://[::1]:8080/a, http://[x]", `${at("http://[::1]:8080/a")}, http://[x]`],
     ["[a]( https://a.exam", "[a]( https://a.exam"],
     ["[a](\n <https://a.exam", "[a](&lt;https://a.exam"],
+    ["https://a.example/?f[a]=1&f[]=2, next", `${at("https://a.example/?f[a]=1&amp;f[]=2")}, next`],
+    ["https://a.example/?q[b](https://c.example)", `${at("https://a.example/?q")}<a href="https://c.example" target="_blank" rel="noopener noreferrer">b</a>`],
+    ["https://a.example/b[1]", `${at("https://a.example/b")}[1]`],
+    ["(https://a.example)\u2014see (http://a.example/x_(y)).", `(${at("https://a.example")})\u2014see (${at("http://a.example/x_(y)")}).`],
     ["<https://a.example>", at("https://a.example")],
     ["https://a.example/?a=1&b=2", at("https://a.example/?a=1&amp;b=2")],
     ["`https://a.example`", "<code>https://a.example</code>"],
@@ -736,7 +740,7 @@ test("markdown: typed web addresses become links", () => {
     ["xhttps://a.example https:// javascript:alert(1)", "xhttps://a.example https:// javascript:alert(1)"],
   ];
   for (const [text, html] of cases) assert.equal(BlastoUI.renderMarkdown(text).replace(/\n/g, ""), p(html), text);
-  for (const text of ["https://a.example/)", "<https://a", "https://a.example!", "http://", "](  http://", "http://[::1", "https://a~"]) assert.ok(BlastoUI.renderMarkdown(text.repeat(20000)).length);
+  for (const text of ["https://a.example/)", "<https://a", "https://a.example!", "http://", "](  http://", "http://[::1", "https://a~", "https://a?[", "https://a?b[c]", "https://a("]) assert.ok(BlastoUI.renderMarkdown(text.repeat(20000)).length);
 });
 
 test("markdown: unsafe link targets keep only their label", () => {

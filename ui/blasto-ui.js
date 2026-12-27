@@ -959,13 +959,14 @@
     return src.slice(Math.max(0, i - 2), i) === "](";
   }
 
-  /** Punctuation after a typed address belongs to the sentence, except a ")" that the address itself opened. */
+  /** Ends a typed address at a ")" that it did not open and drops the sentence's punctuation after it. */
   function trimAddress(url) {
-    var end = url.length, extra = url.split(")").length - url.split("(").length;
-    for (; end; end--) {
-      var ch = url[end - 1];
-      if (ch === ")" ? extra-- <= 0 : "?!.,:;*_~'\"".indexOf(ch) < 0) break;
+    var end = 0, open = 0;
+    for (; end < url.length; end++) {
+      if (url[end] === "(") open++;
+      else if (url[end] === ")" && --open < 0) break;
     }
+    while (end && "?!.,:;*_~'\"".indexOf(url[end - 1]) >= 0) end--;
     return url.slice(0, end);
   }
 
@@ -1086,8 +1087,8 @@
         }
       } else if (/[<h]/i.test(ch) && !brackets.length && !/[\p{L}\p{N}_]/u.test(src.charAt(i - 1)) && !targetStart(src, i)) {
         // A typed web address, bare or in <>. Inside [ ] it may be the label of a link, and links do not nest.
-        // * and ~~ end a bare address, so that emphasis around it still closes.
-        var typed = ch === "<" ? /<(https?:\/\/[^\s<>]+)>/iy : /https?:\/\/(?:\[[\da-f:.]+\])?(?:(?!~~)[^\s<>[\]`|\\"*])*/iy;
+        // * and ~~ end a bare address, so that emphasis around it still closes. Its query may hold [ ], as in ?filter[status]=active.
+        var typed = ch === "<" ? /<(https?:\/\/[^\s<>]+)>/iy : /https?:\/\/(?:\[[\da-f:.]+\])?(?:(?!~~)[^\s<>[\]`|\\"*?])*(?:\?(?:(?!~~)[^\s<>[\]`|\\"*]|\[[^\s<>[\]`|\\"*()]*\](?!\())*)?/iy;
         typed.lastIndex = i;
         var found = typed.exec(src), address = found ? found[1] || trimAddress(found[0]) : "";
         if (safeLinkUrl(address)) {
