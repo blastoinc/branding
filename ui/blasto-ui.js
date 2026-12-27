@@ -1,4 +1,4 @@
-/*! Blasto UI 2.3.0: shared browser helpers. Vendored from blastoinc/branding/ui; do not edit copies.
+/*! Blasto UI 2.4.0: shared browser helpers. Vendored from blastoinc/branding/ui; do not edit copies.
     Classic script, no dependencies. Exposes window.BlastoUI. Pair with blasto-ui.css.
     Node can load it too (module.exports, or globalThis.BlastoUI from an ES module) for tests and server rendering. */
 (function (window, document) {
@@ -958,6 +958,30 @@
     return src[i] === ")" ? { url: url, title: title, end: i + 1 } : null;
   }
 
+  /** Whether a word can start at i. Underscores before it may open emphasis, but not after a letter or digit. */
+  function startsWord(src, i) {
+    while (src[i - 1] === "_") i--;
+    return !/[\p{L}\p{N}]$/u.test(src.slice(Math.max(0, i - 2), i));
+  }
+
+  /** Whether i is where the address goes in "[label](address", which may still be arriving. */
+  function targetStart(src, i) {
+    if (src[i - 1] === "<") i--;
+    while (/\s/.test(src.charAt(i - 1))) i--;
+    return src.slice(Math.max(0, i - 2), i) === "](";
+  }
+
+  /** Ends a typed address at a ")" that it did not open and drops the sentence's punctuation after it. */
+  function trimAddress(url) {
+    var end = 0, open = 0;
+    for (; end < url.length; end++) {
+      if (url[end] === "(") open++;
+      else if (url[end] === ")" && --open < 0) break;
+    }
+    while (end && "?!.,:;*_~'\"".indexOf(url[end - 1]) >= 0) end--;
+    return url.slice(0, end);
+  }
+
   function linkHtml(target, label) {
     if (!safeLinkUrl(target.url)) return label;
     return '<a href="' + escapeHtml(target.url) + '"' + (target.title ? ' title="' + escapeHtml(target.title) + '"' : "") +
@@ -1010,7 +1034,7 @@
         i += 2;
       } else if (ch === "\n") {
         if (/ {2}$/.test(src.slice(Math.max(0, i - 2), i))) push("<br>");
-        text += "\n";
+        else text += "\n";
         i++;
       } else if (ch === "`") {
         end = runEnd(ch);
@@ -1071,6 +1095,21 @@
           i = target.end;
         } else {
           text += "]";
+          i++;
+        }
+      } else if (/[<h]/i.test(ch) && !brackets.length && startsWord(src, i) && !targetStart(src, i)) {
+        // A typed web address, bare or in <>. Inside [ ] it may be the label of a link, and links do not nest.
+        // * and ~~ end a bare address, so that emphasis around it still closes. Its query may hold [ ], as in ?filter[status]=active.
+        var typed = ch === "<" ? /<(https?:\/\/[^\s<>]+)>/iy : /https?:\/\/(?:\[[\da-f:.]+\])?(?:(?!~~)[^\s<>[\]`|\\"*?])*(?:\?(?:(?!~~)[^\s<>[\]`|\\"*]|\[[^\s<>[\]`|\\"*()]*\](?!\())*)?/iy;
+        typed.lastIndex = i;
+        var found = typed.exec(src), bare = found && !found[1] ? found[0] : "";
+        if (src[i - 1] === "_") bare = bare.split(/_+(?![\p{L}\p{N}_])/u)[0]; // the end of emphasis that opened before it
+        var address = bare ? trimAddress(bare) : found ? found[1] || "" : "";
+        if (safeLinkUrl(address)) {
+          push(linkHtml({ url: address }, ""));
+          i += found[1] ? found[0].length : address.length;
+        } else {
+          text += ch;
           i++;
         }
       } else {
@@ -1397,7 +1436,7 @@
   }
 
   window.BlastoUI = {
-    version: "2.3.0",
+    version: "2.4.0",
     runAction: runAction,
     toast: toast,
     setFormDirty: setFormDirty,
