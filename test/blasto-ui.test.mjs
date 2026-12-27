@@ -727,6 +727,9 @@ test("markdown: typed web addresses become links", () => {
     ["**https://a.example**\u2014see", `<strong>${at("https://a.example")}</strong>\u2014see`],
     ["_https://a.example/b_c_ __https://a.example__", `<em>${at("https://a.example/b_c")}</em> <strong>${at("https://a.example")}</strong>`],
     ["_https://a.example_\u2014see a_https://a.example", `<em>${at("https://a.example")}</em>\u2014see a_https://a.example`],
+    ["_See https://a.example_\u2014details", `<em>See ${at("https://a.example")}</em>\u2014details`],
+    ["_Done_ https://a.example/_/b_-c", `<em>Done</em> ${at("https://a.example/_/b_-c")}`],
+    ["__See *this* https://a.example/b_c__.", `<strong>See <em>this</em> ${at("https://a.example/b_c")}</strong>.`],
     ["~~https://a.example/~b~~x", `<del>${at("https://a.example/~b")}</del>x`],
     ["http://[::1]:8080/a, http://[x]", `${at("http://[::1]:8080/a")}, http://[x]`],
     ["[a]( https://a.exam", "[a]( https://a.exam"],
@@ -742,7 +745,7 @@ test("markdown: typed web addresses become links", () => {
     ["xhttps://a.example https:// javascript:alert(1)", "xhttps://a.example https:// javascript:alert(1)"],
   ];
   for (const [text, html] of cases) assert.equal(BlastoUI.renderMarkdown(text).replace(/\n/g, ""), p(html), text);
-  for (const text of ["https://a.example/)", "<https://a", "https://a.example!", "http://", "](  http://", "http://[::1", "https://a~", "https://a?[", "https://a?b[c]", "https://a(", "_https://a", "https://a_", "_", "_https://a_.", "http://%", "https://a?[b](", "https://a~~"]) {
+  for (const text of ["https://a.example/)", "<https://a", "https://a.example!", "http://", "](  http://", "http://[::1", "https://a~", "https://a?[", "https://a?b[c]", "https://a(", "_https://a", "https://a_", "_", "_https://a_.", "_a https://a_.", "http://%", "https://a?[b](", "https://a~~"]) {
     const start = performance.now();
     assert.ok(BlastoUI.renderMarkdown(text.repeat(20000)).length);
     assert.ok(performance.now() - start < 3000, `${text} is read more than once`);
