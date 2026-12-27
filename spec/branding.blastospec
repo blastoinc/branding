@@ -4,7 +4,7 @@
   "name": "Blasto Inc Branding",
   "owner": "Blasto Inc",
   "repository": "blastoinc/branding",
-  "revision": 6,
+  "revision": 7,
   "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens, shared UI primitives and slide deck theme specifications.",
   "sources": ["README.md", "BRAND_GUIDELINES.md"],
   "contents": {
@@ -14,7 +14,8 @@
     "social-previews/": "<repo>-social.png GitHub social preview banners (1280x640) for all 18 repositories, plus repo-banners-sheet.png.",
     "tokens/": "brand-tokens.json and brand-tokens.css 2.0.0: 06 Light (Iridescent Horizon) and 03 Dark (Dusk Atelier) surfaces, gradients, module accents, status colors, typography, radii, spacing and the theme_preference contract.",
     "ui/": "Versioned shared primitives vendored by every module: blasto-ui.css (mirrored tokens, legacy aliases and components), blasto-ui.js (window.BlastoUI), theme-head-snippet.html (blocking <head> script that prevents a flash of the wrong theme) and version.json.",
-    "test/": "blasto-ui.test.mjs, the dependency-free unit tests for ui/blasto-ui.js and its agreement with the contract. Run node --test test/blasto-ui.test.mjs.",
+    "fonts/": "Outfit, Geist and Geist Mono as variable Latin .woff2 files with their SIL Open Font License texts, and blasto-fonts.css with one @font-face rule per file. Each address ends in ?v= and the first 16 characters of the SHA-256 of the file. Every module and the website serve their own copy.",
+    "test/": "blasto-ui.test.mjs, the dependency-free unit tests for ui/blasto-ui.js and its agreement with the contract, and fonts.test.mjs, which checks the font addresses, families and licenses. Run node --test test/*.test.mjs.",
     "templates/": "slide-palette-spec.md and deck-theme-tokens.json for presentations and brochures."
   },
   "repositories": {
