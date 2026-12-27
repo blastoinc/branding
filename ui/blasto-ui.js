@@ -1,4 +1,4 @@
-/*! Blasto UI 2.4.0: shared browser helpers. Vendored from blastoinc/branding/ui; do not edit copies.
+/*! Blasto UI 2.4.1: shared browser helpers. Vendored from blastoinc/branding/ui; do not edit copies.
     Classic script, no dependencies. Exposes window.BlastoUI. Pair with blasto-ui.css.
     Node can load it too (module.exports, or globalThis.BlastoUI from an ES module) for tests and server rendering. */
 (function (window, document) {
@@ -1436,7 +1436,7 @@
   }
 
   window.BlastoUI = {
-    version: "2.4.0",
+    version: "2.4.1",
     runAction: runAction,
     toast: toast,
     setFormDirty: setFormDirty,

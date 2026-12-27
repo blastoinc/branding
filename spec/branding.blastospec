@@ -105,7 +105,7 @@
     "sourceOfTruth": "Employee/user profile in Core"
   },
   "ui": {
-    "version": "2.4.0",
+    "version": "2.4.1",
     "global": "window.BlastoUI",
     "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "confirmDialog", "promptDialog", "initNavSheet", "openNavSheet", "closeNavSheet", "isSameTabNavigation", "APP_SWITCHER_ORDER", "getDefaultApps", "sortSwitcherApps", "renderSwitcherItems", "initAppSwitcher", "statusStrip", "renderMarkdown", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
     "components": [".blasto-topbar", ".blasto-header", ".blasto-topbar-menu", ".blasto-topbar-brand", ".blasto-topbar-name", ".blasto-topbar-title", ".blasto-topbar-spacer", ".blasto-topbar-actions", ".blasto-topbar-account", ".blasto-app-switcher", ".blasto-app-switcher-btn", ".blasto-app-menu", ".blasto-app-list", ".blasto-app-item", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".blasto-md", ".blasto-md-table", ".blasto-dialog", ".blasto-signin", ".blasto-signin-card", ".blasto-signin-links", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
