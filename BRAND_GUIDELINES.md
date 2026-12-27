@@ -62,7 +62,7 @@ See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readabl
 - **Supported:** headings, bold, italic, strikethrough, inline and fenced code, pipe tables, lists, quotes, rules and links.
 - **Raw HTML:** shows as text and never becomes markup.
 - **Images:** never load. An image becomes a link to its address.
-- **Links:** only `https:`, `http:`, `mailto:` and same-site `/` paths. Any other link, or image address, keeps only its label.
+- **Links:** only `https:`, `http:`, `mailto:` and same-site `/` paths. Any other link, or image address, keeps only its label. A typed `https://` or `http://` address becomes a link, without the punctuation after it.
 - **Streaming:** partial text is accepted. While a reply streams in, call it again with all the text so far.
 
 ### Ember Palette (Logos, Repository Icons & Decks)

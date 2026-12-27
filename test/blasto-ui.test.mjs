@@ -639,7 +639,7 @@ test("markdown: bold, italic, strikethrough and inline code", () => {
 test("markdown: paragraphs and line breaks", () => {
   rendersAs([
     ["", ""], [undefined, ""], [null, ""], [42, "<p>42</p>"], ["a\nb\n\n\nc", "<p>a\nb</p><p>c</p>"], ["a\r\n\r\nb\rc", "<p>a</p><p>b\nc</p>"],
-    ["a\\\nb", "<p>a<br>b</p>"], ["a  \nb", "<p>a  <br>\nb</p>"],
+    ["a\\\nb", "<p>a<br>b</p>"], ["a  \nb", "<p>a  <br>b</p>"],
   ]);
 });
 
@@ -724,6 +724,11 @@ test("markdown: typed web addresses become links", () => {
     ["See https://a.example/b.", `See ${at("https://a.example/b")}.`],
     ["(http://a.example/x_(y))", `(${at("http://a.example/x_(y)")})`],
     ["**https://a.example/b_c_d**", `<strong>${at("https://a.example/b_c_d")}</strong>`],
+    ["**https://a.example**\u2014see", `<strong>${at("https://a.example")}</strong>\u2014see`],
+    ["~~https://a.example/~b~~x", `<del>${at("https://a.example/~b")}</del>x`],
+    ["http://[::1]:8080/a, http://[x]", `${at("http://[::1]:8080/a")}, http://[x]`],
+    ["[a]( https://a.exam", "[a]( https://a.exam"],
+    ["[a](\n <https://a.exam", "[a](&lt;https://a.exam"],
     ["<https://a.example>", at("https://a.example")],
     ["https://a.example/?a=1&b=2", at("https://a.example/?a=1&amp;b=2")],
     ["`https://a.example`", "<code>https://a.example</code>"],
@@ -731,7 +736,7 @@ test("markdown: typed web addresses become links", () => {
     ["xhttps://a.example https:// javascript:alert(1)", "xhttps://a.example https:// javascript:alert(1)"],
   ];
   for (const [text, html] of cases) assert.equal(BlastoUI.renderMarkdown(text).replace(/\n/g, ""), p(html), text);
-  for (const text of ["https://a.example/)", "<https://a", "https://a.example!", "http://"]) assert.ok(BlastoUI.renderMarkdown(text.repeat(20000)).length);
+  for (const text of ["https://a.example/)", "<https://a", "https://a.example!", "http://", "](  http://", "http://[::1", "https://a~"]) assert.ok(BlastoUI.renderMarkdown(text.repeat(20000)).length);
 });
 
 test("markdown: unsafe link targets keep only their label", () => {
