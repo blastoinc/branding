@@ -717,6 +717,23 @@ test("markdown: safe links", () => {
   ]);
 });
 
+test("markdown: typed web addresses become links", () => {
+  const at = url => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+  const p = html => `<div class="blasto-md"><p>${html}</p></div>`;
+  const cases = [
+    ["See https://a.example/b.", `See ${at("https://a.example/b")}.`],
+    ["(http://a.example/x_(y))", `(${at("http://a.example/x_(y)")})`],
+    ["**https://a.example/b_c_d**", `<strong>${at("https://a.example/b_c_d")}</strong>`],
+    ["<https://a.example>", at("https://a.example")],
+    ["https://a.example/?a=1&b=2", at("https://a.example/?a=1&amp;b=2")],
+    ["`https://a.example`", "<code>https://a.example</code>"],
+    ["[https://a.example](https://b.example)", '<a href="https://b.example" target="_blank" rel="noopener noreferrer">https://a.example</a>'],
+    ["xhttps://a.example https:// javascript:alert(1)", "xhttps://a.example https:// javascript:alert(1)"],
+  ];
+  for (const [text, html] of cases) assert.equal(BlastoUI.renderMarkdown(text).replace(/\n/g, ""), p(html), text);
+  for (const text of ["https://a.example/)", "<https://a", "https://a.example!", "http://"]) assert.ok(BlastoUI.renderMarkdown(text.repeat(20000)).length);
+});
+
 test("markdown: unsafe link targets keep only their label", () => {
   const targets = ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "javascript&#58;alert(1)", "java\\script:alert(1)", "<java\tscript:alert(1)>", "< javascript:alert(1)>",
     "\u0001javascript:alert(1)", "data:text/html,x", "data:text/html;base64,PHNjcmlwdD4=", "vbscript:x", "file:///etc/passwd", "blob:https://e.com/1", "ftp://e.com",

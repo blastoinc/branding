@@ -4,7 +4,7 @@
   "name": "Blasto Inc Branding",
   "owner": "Blasto Inc",
   "repository": "blastoinc/branding",
-  "revision": 8,
+  "revision": 9,
   "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens, shared UI primitives and slide deck theme specifications.",
   "sources": ["README.md", "BRAND_GUIDELINES.md"],
   "contents": {
@@ -105,7 +105,7 @@
     "sourceOfTruth": "Employee/user profile in Core"
   },
   "ui": {
-    "version": "2.3.0",
+    "version": "2.4.0",
     "global": "window.BlastoUI",
     "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "confirmDialog", "promptDialog", "initNavSheet", "openNavSheet", "closeNavSheet", "isSameTabNavigation", "APP_SWITCHER_ORDER", "getDefaultApps", "sortSwitcherApps", "renderSwitcherItems", "initAppSwitcher", "statusStrip", "renderMarkdown", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
     "components": [".blasto-topbar", ".blasto-header", ".blasto-topbar-menu", ".blasto-topbar-brand", ".blasto-topbar-name", ".blasto-topbar-title", ".blasto-topbar-spacer", ".blasto-topbar-actions", ".blasto-topbar-account", ".blasto-app-switcher", ".blasto-app-switcher-btn", ".blasto-app-menu", ".blasto-app-list", ".blasto-app-item", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".blasto-md", ".blasto-md-table", ".blasto-dialog", ".blasto-signin", ".blasto-signin-card", ".blasto-signin-links", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
@@ -191,7 +191,7 @@
     },
     {
       "id": "markdown-rendering",
-      "rule": "Render Markdown from people or AI models with BlastoUI.renderMarkdown, which returns HTML in a .blasto-md wrapper. It shows raw HTML as text, never loads images, and links only to https:, http:, mailto: and same-site / paths. It accepts partial text while a reply streams in.",
+      "rule": "Render Markdown from people or AI models with BlastoUI.renderMarkdown, which returns HTML in a .blasto-md wrapper. It shows raw HTML as text, never loads images, and links only to https:, http:, mailto: and same-site / paths. A web address typed as plain text becomes a link, without the punctuation after it. It accepts partial text while a reply streams in.",
       "severity": "must"
     },
     {
