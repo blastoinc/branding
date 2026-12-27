@@ -403,6 +403,12 @@
       ["click", "keydown", "keyup", "input", "change", "submit"].forEach(function (type) {
         dialog.addEventListener(type, function (event) { event.stopPropagation(); });
       });
+      // Left to itself, a browser can answer a quick second Escape by closing the dialog behind this one too.
+      dialog.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape" || event.isComposing) return;
+        event.preventDefault();
+        finish(false);
+      });
       cancel.addEventListener("click", function () { finish(false); });
       form.addEventListener("submit", function (event) { event.preventDefault(); finish(true); });
       dialog.addEventListener("close", function () { finish(false); });
