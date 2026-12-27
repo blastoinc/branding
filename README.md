@@ -121,7 +121,7 @@ BlastoUI.checkOverflow(); // development only
 - The kit does not reset the page margin. Set `body { margin: 0 }` so the top bar reaches the edges.
 - Do not put `overflow: hidden` or `overflow: auto` on an ancestor of `.blasto-topbar`, because it breaks sticky positioning.
 - Remove a module's own `--bg`, `--card`, `--accent` and similar declarations, or they override the aliases.
-- The font families are named, not bundled. Self-host Outfit, Geist and Geist Mono, or the system fallbacks apply.
+- `blasto-ui.css` names the brand fonts but does not load them. Copy `fonts/` from this repository, serve the `.woff2` files in a `fonts/` folder next to the stylesheet, and put the rules of `fonts/blasto-fonts.css` in front of `blasto-ui.css`. Keep the license files with the fonts. Do not load them from another site. If the page policy starts with `default-src 'none'`, add `font-src 'self'`. Browsers can keep a font for good, because `v` in its address is the content hash. Run `node --test test/fonts.test.mjs` after replacing a font.
 
 ### GitHub Social Previews
 - In each repository's **Settings → General → Social preview**, upload the matching `social-previews/<repo>-social.png` (exact 1280×640 2:1 ratio).

@@ -53,7 +53,7 @@ This is the canonical Blasto Inc brand palette. It applies to Core, Vibe, Bots, 
 - Web apps cache the choice in the `blasto_theme_preference` cookie on `.blasto.dev` and in `localStorage` as `blasto.theme_preference`. Put `ui/theme-head-snippet.html` first in `<head>`.
 - The `.theme-dark` class is no longer supported. Use `data-theme="dark"`.
 
-See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readable tokens, and `ui/` for the shared components.
+See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readable tokens, `ui/` for the shared components and `fonts/` for the web fonts.
 
 ### Markdown Rendering
 - Always render Markdown from people or AI models with `BlastoUI.renderMarkdown` from `ui/blasto-ui.js`. It returns an HTML string in a `.blasto-md` wrapper that is safe for `innerHTML` and styled by `ui/blasto-ui.css` in both themes. Do not decode or edit the result before inserting it.
