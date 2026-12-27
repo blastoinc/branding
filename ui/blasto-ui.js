@@ -973,12 +973,12 @@
 
   /**
    * The bare web address at i, without the sentence's punctuation after it. It stops where the address does, so no text is read twice.
-   * * and ~~ end it, and so does _ when emphasis opened right before it. It ends at a ")" that it did not open.
+   * * and ~~ end it, and so does a closing _ while underscore emphasis is open. It ends at a ")" that it did not open.
    * Its query may hold [ ], as in ?filter[status]=active, but not the start of "[label](address".
    */
-  function bareAddress(src, i) {
+  function bareAddress(src, i, inUnderscores) {
     var host = /https?:\/\/(?:\[[\da-f:.]+\])?/iy, pair = /\[[^\s<>[\]`|\\"*()]*\](?!\()/y;
-    var inUnderscores = src[i - 1] === "_", parens = 0, query = false;
+    var parens = 0, query = false;
     host.lastIndex = i;
     if (!host.test(src)) return "";
     for (var end = host.lastIndex; end < src.length; end++) {
@@ -1040,7 +1040,7 @@
   }
 
   function renderInline(src) {
-    var nodes = [], brackets = [], text = "", i = 0, lastTicks = null;
+    var nodes = [], brackets = [], text = "", i = 0, lastTicks = null, underscores = 0; // underscores still open
     function flush() { if (text) nodes.push(escapeHtml(text)); text = ""; }
     function push(node) { flush(); nodes.push(node); }
     function runEnd(ch) { var end = i; while (src[end] === ch) end++; return end; }
@@ -1088,16 +1088,21 @@
         var right = !spaceBefore && (!punctBefore || spaceAfter || punctAfter);
         if ((ch === "~" && end - i !== 2) || (!left && !right)) text += src.slice(i, end);
         else {
-          push({
+          var run = {
             ch: ch, size: end - i, left: end - i, before: "", after: "",
             open: left && (ch !== "_" || !right || punctBefore), // snake_case_names stay as they are
             close: right && (ch !== "_" || !left || punctAfter)
-          });
+          };
+          push(run);
+          if (ch === "_") {
+            if (run.close && underscores) underscores = Math.max(0, underscores - run.size);
+            else if (run.open) underscores += run.size;
+          }
         }
         i = end;
       } else if (ch === "[" || (ch === "!" && src[i + 1] === "[")) {
         flush();
-        brackets.push({ at: nodes.length, image: ch === "!" });
+        brackets.push({ at: nodes.length, image: ch === "!", underscores: underscores });
         nodes.push(ch === "!" ? "![" : "[");
         i += ch === "!" ? 2 : 1;
       } else if (ch === "]" && brackets.length) {
@@ -1106,6 +1111,7 @@
         var target = src[i + 1] === "(" ? linkTarget(src, i + 1) : null;
         if (target) {
           var label = joinEmphasis(nodes.splice(bracket.at).slice(1));
+          underscores = bracket.underscores;
           // Images are never loaded: a remote image would report the reader to its host. They become plain links.
           if (bracket.image && brackets.length) nodes.push(label);
           else {
@@ -1122,7 +1128,7 @@
         var enclosed = /<(https?:\/\/[^\s<>]+)>/iy;
         enclosed.lastIndex = i;
         var found = ch === "<" && enclosed.exec(src);
-        var address = found ? found[1] : bareAddress(src, i);
+        var address = found ? found[1] : bareAddress(src, i, underscores > 0);
         if (safeLinkUrl(address)) {
           push(linkHtml({ url: address }, ""));
           i += found ? found[0].length : address.length;
