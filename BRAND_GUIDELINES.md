@@ -56,6 +56,8 @@ This is the canonical Blasto Inc brand palette. It applies to Core, Vibe, Bots, 
 See `tokens/brand-tokens.json` and `tokens/brand-tokens.css` for machine-readable tokens, `ui/` for the shared components and `fonts/` for the web fonts.
 
 ### Markdown Rendering
+- Ask before deleting or discarding with `BlastoUI.confirmDialog`, and ask for a short text with `BlastoUI.promptDialog`. Do not use the browser's `confirm()`, `prompt()` or `alert()`.
+- Every app signs in with the same `.blasto-signin-card` layout. Colors and heading fonts still follow the app.
 - Always render Markdown from people or AI models with `BlastoUI.renderMarkdown` from `ui/blasto-ui.js`. It returns an HTML string in a `.blasto-md` wrapper that is safe for `innerHTML` and styled by `ui/blasto-ui.css` in both themes. Do not decode or edit the result before inserting it.
 - **Supported:** headings, bold, italic, strikethrough, inline and fenced code, pipe tables, lists, quotes, rules and links.
 - **Raw HTML:** shows as text and never becomes markup.

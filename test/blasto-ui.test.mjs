@@ -105,6 +105,9 @@ class Element extends Target {
   querySelectorAll(selector) { return this.children.flatMap((n) => [...(n.matches(selector) ? [n] : []), ...n.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   focus() { this.ownerDocument.activeElement = this; }
+  select() {}
+  showModal() { this.open = true; }
+  close() { this.open = false; this.ownerDocument.fire(this, "close"); }
   click(init) { return this.ownerDocument.fire(this, "click", { button: 0, ...init }); }
 }
 
@@ -396,6 +399,76 @@ test("update, collapse, repeated init and destroy", () => {
   p.trigger.click();
   assert.equal(p.trigger.getAttribute("aria-expanded"), "false");
   assert.equal(page().ui.initAppSwitcher(), null);
+});
+
+/* ---------- Dialogs ---------- */
+function dialogPage(ask, options) {
+  const p = page(options);
+  const opener = p.add(p.body, "button", {}, "Delete");
+  opener.focus();
+  const seen = [];
+  for (const type of ["click", "keydown", "submit", "input"]) p.document.addEventListener(type, () => seen.push(type));
+  const answer = ask(p.ui);
+  const dialog = p.document.querySelector("dialog");
+  const [cancel, accept] = dialog.querySelectorAll("button");
+  const submit = () => p.document.fire(dialog.querySelector("form"), "submit");
+  return { ...p, opener, seen, answer, dialog, cancel, accept, submit };
+}
+
+test("confirmDialog resolves to true only when the person agrees", async () => {
+  const p = dialogPage((ui) => ui.confirmDialog("Discard changes?"));
+  assert.ok(p.dialog.open);
+  assert.equal(p.dialog.getAttribute("role"), "alertdialog");
+  assert.equal(p.document.getElementById(p.dialog.getAttribute("aria-labelledby")).textContent, "Discard changes?");
+  assert.deepEqual([p.cancel.textContent, p.accept.textContent], ["Cancel", "Continue"]);
+  assert.equal(p.document.activeElement, p.accept);
+  assert.ok(p.submit().defaultPrevented, "the page is not submitted");
+  assert.equal(await p.answer, true);
+  assert.equal(p.document.querySelector("dialog"), null);
+  assert.equal(p.document.activeElement, p.opener, "focus goes back");
+});
+
+test("Cancel, Escape and closing count as no, and the app behind sees nothing", async () => {
+  const cancelled = dialogPage((ui) => ui.confirmDialog("Delete it?", { danger: true, title: "Delete", confirmLabel: "Delete" }));
+  assert.equal(cancelled.document.activeElement, cancelled.cancel, "a stray Enter must not delete");
+  assert.ok(cancelled.accept.classList.contains("btn-danger-confirm"));
+  assert.equal(cancelled.document.getElementById(cancelled.dialog.getAttribute("aria-describedby")).textContent, "Delete it?");
+  cancelled.cancel.click();
+  assert.equal(await cancelled.answer, false);
+
+  const escaped = dialogPage((ui) => ui.confirmDialog("Delete it?"));
+  key(escaped, "Escape");
+  escaped.dialog.close(); // what the browser does on Escape
+  assert.equal(await escaped.answer, false);
+  assert.deepEqual([...cancelled.seen, ...escaped.seen], []);
+});
+
+test("promptDialog returns the text, or null when cancelled", async () => {
+  const p = dialogPage((ui) => ui.promptDialog("Name", { value: "Mac mini", required: true, maxLength: 40 }), { lang: "es" });
+  const input = p.dialog.querySelector("input");
+  assert.deepEqual([input.value, input.required, input.maxLength], ["Mac mini", true, 40]);
+  assert.equal(p.document.activeElement, input);
+  assert.deepEqual([p.cancel.textContent, p.accept.textContent], ["Cancelar", "Guardar"]);
+  input.value = "Studio";
+  p.submit();
+  assert.equal(await p.answer, "Studio");
+  const none = dialogPage((ui) => ui.promptDialog("Name"));
+  none.cancel.click();
+  assert.equal(await none.answer, null);
+});
+
+test("dialog messages are always plain text", () => {
+  const p = dialogPage((ui) => ui.confirmDialog("<img src=x onerror=alert(1)>", { title: "<b>Hi</b>" }));
+  assert.equal(p.dialog.querySelector("img"), null);
+  assert.equal(p.dialog.querySelector("b"), null);
+});
+
+test("dialogs and the sign-in card use only theme tokens for text and surfaces", () => {
+  const css = read("ui/blasto-ui.css");
+  const block = css.slice(css.indexOf("/* ---------- Dialogs"), css.indexOf("/* ---------- Markdown"));
+  for (const name of [".blasto-dialog ", ".blasto-signin ", ".blasto-signin-card ", ".blasto-signin-links "]) assert.ok(block.includes(name), name);
+  assert.doesNotMatch(block, /#[0-9a-f]{3,8}\b/i);
+  for (const [, token] of block.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(css.includes(`  ${token}:`), token);
 });
 
 /* ---------- Mobile sheet navigation ---------- */
