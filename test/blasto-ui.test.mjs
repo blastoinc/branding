@@ -742,7 +742,11 @@ test("markdown: typed web addresses become links", () => {
     ["xhttps://a.example https:// javascript:alert(1)", "xhttps://a.example https:// javascript:alert(1)"],
   ];
   for (const [text, html] of cases) assert.equal(BlastoUI.renderMarkdown(text).replace(/\n/g, ""), p(html), text);
-  for (const text of ["https://a.example/)", "<https://a", "https://a.example!", "http://", "](  http://", "http://[::1", "https://a~", "https://a?[", "https://a?b[c]", "https://a(", "_https://a", "https://a_", "_"]) assert.ok(BlastoUI.renderMarkdown(text.repeat(20000)).length);
+  for (const text of ["https://a.example/)", "<https://a", "https://a.example!", "http://", "](  http://", "http://[::1", "https://a~", "https://a?[", "https://a?b[c]", "https://a(", "_https://a", "https://a_", "_", "_https://a_.", "http://%", "https://a?[b](", "https://a~~"]) {
+    const start = performance.now();
+    assert.ok(BlastoUI.renderMarkdown(text.repeat(20000)).length);
+    assert.ok(performance.now() - start < 3000, `${text} is read more than once`);
+  }
 });
 
 test("markdown: unsafe link targets keep only their label", () => {

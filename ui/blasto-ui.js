@@ -965,15 +965,35 @@
     return src.slice(Math.max(0, i - 2), i) === "](";
   }
 
-  /** Ends a typed address at a ")" that it did not open and drops the sentence's punctuation after it. */
-  function trimAddress(url) {
-    var end = 0, open = 0;
-    for (; end < url.length; end++) {
-      if (url[end] === "(") open++;
-      else if (url[end] === ")" && --open < 0) break;
+  /**
+   * The bare web address at i, without the sentence's punctuation after it. It stops where the address does, so no text is read twice.
+   * * and ~~ end it, and so does _ when emphasis opened right before it. It ends at a ")" that it did not open.
+   * Its query may hold [ ], as in ?filter[status]=active, but not the start of "[label](address".
+   */
+  function bareAddress(src, i) {
+    var host = /https?:\/\/(?:\[[\da-f:.]+\])?/iy, pair = /\[[^\s<>[\]`|\\"*()]*\](?!\()/y;
+    var inUnderscores = src[i - 1] === "_", parens = 0, query = false;
+    host.lastIndex = i;
+    if (!host.test(src)) return "";
+    for (var end = host.lastIndex; end < src.length; end++) {
+      var ch = src[end];
+      if (/[\s<>\]`|\\"*]/.test(ch) || (ch === "~" && src[end + 1] === "~")) break;
+      if (ch === "?") query = true;
+      else if (ch === "(") parens++;
+      else if (ch === ")" && --parens < 0) break;
+      else if (ch === "[") {
+        pair.lastIndex = end;
+        if (!query || !pair.test(src)) break;
+        end = pair.lastIndex - 1;
+      } else if (ch === "_" && inUnderscores) {
+        var after = end;
+        while (src[after] === "_") after++;
+        if (!/^[\p{L}\p{N}]/u.test(src.slice(after, after + 2))) break;
+        end = after - 1;
+      }
     }
-    while (end && "?!.,:;*_~'\"".indexOf(url[end - 1]) >= 0) end--;
-    return url.slice(0, end);
+    while ("?!.,:;*_~'\"".indexOf(src[end - 1]) >= 0) end--;
+    return src.slice(i, end);
   }
 
   function linkHtml(target, label) {
@@ -1093,18 +1113,17 @@
         }
       } else if (/[<h]/i.test(ch) && !brackets.length && startsWord(src, i) && !targetStart(src, i)) {
         // A typed web address, bare or in <>. Inside [ ] it may be the label of a link, and links do not nest.
-        // * and ~~ end a bare address, so that emphasis around it still closes. Its query may hold [ ], as in ?filter[status]=active.
-        var typed = ch === "<" ? /<(https?:\/\/[^\s<>]+)>/iy : /https?:\/\/(?:\[[\da-f:.]+\])?(?:(?!~~)[^\s<>[\]`|\\"*?])*(?:\?(?:(?!~~)[^\s<>[\]`|\\"*]|\[[^\s<>[\]`|\\"*()]*\](?!\())*)?/iy;
-        typed.lastIndex = i;
-        var found = typed.exec(src), bare = found && !found[1] ? found[0] : "";
-        if (src[i - 1] === "_") bare = bare.split(/_+(?![\p{L}\p{N}_])/u)[0]; // the end of emphasis that opened before it
-        var address = bare ? trimAddress(bare) : found ? found[1] || "" : "";
+        var enclosed = /<(https?:\/\/[^\s<>]+)>/iy;
+        enclosed.lastIndex = i;
+        var found = ch === "<" && enclosed.exec(src);
+        var address = found ? found[1] : bareAddress(src, i);
         if (safeLinkUrl(address)) {
           push(linkHtml({ url: address }, ""));
-          i += found[1] ? found[0].length : address.length;
-        } else {
-          text += ch;
-          i++;
+          i += found ? found[0].length : address.length;
+        } else { // a bare address that is not valid is skipped as a whole
+          address = found ? ch : address || ch;
+          text += address;
+          i += address.length;
         }
       } else {
         text += ch;
