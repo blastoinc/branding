@@ -952,6 +952,12 @@
     return src[i] === ")" ? { url: url, title: title, end: i + 1 } : null;
   }
 
+  /** Whether a word can start at i. Underscores before it may open emphasis, but not after a letter or digit. */
+  function startsWord(src, i) {
+    while (src[i - 1] === "_") i--;
+    return !/[\p{L}\p{N}]$/u.test(src.slice(Math.max(0, i - 2), i));
+  }
+
   /** Whether i is where the address goes in "[label](address", which may still be arriving. */
   function targetStart(src, i) {
     if (src[i - 1] === "<") i--;
@@ -1085,12 +1091,14 @@
           text += "]";
           i++;
         }
-      } else if (/[<h]/i.test(ch) && !brackets.length && !/[\p{L}\p{N}_]/u.test(src.charAt(i - 1)) && !targetStart(src, i)) {
+      } else if (/[<h]/i.test(ch) && !brackets.length && startsWord(src, i) && !targetStart(src, i)) {
         // A typed web address, bare or in <>. Inside [ ] it may be the label of a link, and links do not nest.
         // * and ~~ end a bare address, so that emphasis around it still closes. Its query may hold [ ], as in ?filter[status]=active.
         var typed = ch === "<" ? /<(https?:\/\/[^\s<>]+)>/iy : /https?:\/\/(?:\[[\da-f:.]+\])?(?:(?!~~)[^\s<>[\]`|\\"*?])*(?:\?(?:(?!~~)[^\s<>[\]`|\\"*]|\[[^\s<>[\]`|\\"*()]*\](?!\())*)?/iy;
         typed.lastIndex = i;
-        var found = typed.exec(src), address = found ? found[1] || trimAddress(found[0]) : "";
+        var found = typed.exec(src), bare = found && !found[1] ? found[0] : "";
+        if (src[i - 1] === "_") bare = bare.split(/_+(?![\p{L}\p{N}_])/u)[0]; // the end of emphasis that opened before it
+        var address = bare ? trimAddress(bare) : found ? found[1] || "" : "";
         if (safeLinkUrl(address)) {
           push(linkHtml({ url: address }, ""));
           i += found[1] ? found[0].length : address.length;
