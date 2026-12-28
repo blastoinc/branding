@@ -105,9 +105,9 @@
     "sourceOfTruth": "Employee/user profile in Core"
   },
   "ui": {
-    "version": "2.4.1",
+    "version": "2.5.0",
     "global": "window.BlastoUI",
-    "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "confirmDialog", "promptDialog", "initNavSheet", "openNavSheet", "closeNavSheet", "isSameTabNavigation", "APP_SWITCHER_ORDER", "getDefaultApps", "sortSwitcherApps", "renderSwitcherItems", "initAppSwitcher", "statusStrip", "renderMarkdown", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
+    "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "confirmDialog", "promptDialog", "initNavSheet", "openNavSheet", "closeNavSheet", "isSameTabNavigation", "APP_SWITCHER_ORDER", "getDefaultApps", "workspaceApps", "sortSwitcherApps", "renderSwitcherItems", "initAppSwitcher", "statusStrip", "renderMarkdown", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
     "components": [".blasto-topbar", ".blasto-header", ".blasto-topbar-menu", ".blasto-topbar-brand", ".blasto-topbar-name", ".blasto-topbar-title", ".blasto-topbar-spacer", ".blasto-topbar-actions", ".blasto-topbar-account", ".blasto-app-switcher", ".blasto-app-switcher-btn", ".blasto-app-menu", ".blasto-app-list", ".blasto-app-item", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".blasto-md", ".blasto-md-table", ".blasto-dialog", ".blasto-signin", ".blasto-signin-card", ".blasto-signin-links", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
     "legacyAliases": ["--bg", "--card", "--surface", "--ink", "--muted", "--line", "--accent", "--good", "--bad", "--warn"],
     "header": {
@@ -181,7 +181,7 @@
     },
     {
       "id": "app-switcher",
-      "rule": "Show only entitled apps in the order defined by contracts/app-switcher-v1.json. Signed-out pages and missing or failed entitlements show the full default list for the same environment and never collapse to one app. Use the canonical names, descriptions and base icons across platforms. The Blasto Core description is \"Settings and connections\" in English and \"Configuración y conexiones\" in Spanish.",
+      "rule": "Show only entitled apps in the order defined by contracts/app-switcher-v1.json. On Blasto Cloud, only show same-workspace app origins from the server. Without a usable list, keep the current app and its Core. Never include Admin or link to another workspace. Elsewhere, signed-out pages and missing or failed entitlements show the full default list for the same environment. Use the canonical names, descriptions and base icons across platforms. The Blasto Core description is \"Settings and connections\" in English and \"Configuración y conexiones\" in Spanish.",
       "severity": "must"
     },
     {
