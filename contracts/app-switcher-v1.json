@@ -142,7 +142,7 @@
       }
     }
   ],
-  "excluded_repos": ["blastoinc/branding", "blastoinc/website", "blastoinc/blasto", "blastoinc/core-safety", "blastoinc/stack-installer", "blastoinc/node-desktop"],
+  "excluded_repos": ["blastoinc/branding", "blastoinc/website", "blastoinc/blasto", "blastoinc/stack-installer", "blastoinc/node-desktop"],
   "rules": {
     "source": "Use authenticated GET /api/entitlements or GET /api/app-switcher if the host lacks an entitlements endpoint.",
     "tenant_products": "Intersect verified Manifest.entitlements.products with the authenticated user’s RBAC product_scopes when scoped.",
