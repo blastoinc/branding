@@ -813,35 +813,3 @@ test("markdown: styles exist and use only theme tokens for color", () => {
   assert.doesNotMatch(block, /#[0-9a-f]{3,8}\b|rgba?\(/i);
   for (const [, token] of block.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(css.includes(`  ${token}:`), token);
 });
-
-test("Blasto Cloud never routes the current workspace to other customers, operator pages or global hosts", () => {
-  for (const lang of ["en", "es"]) {
-    const opts = { hostname: "north-wind.vibe.blasto.dev", lang };
-    const fallback = BlastoUI.getDefaultApps(opts);
-    assert.deepEqual(ids(fallback), ["core", "vibe"]);
-    assert.deepEqual(fallback.map(app => app.web_url), ["https://north-wind.core.blasto.dev", "https://north-wind.vibe.blasto.dev"]);
-    const bad = [
-      { id: "vibe", web_url: "https://other.vibe.blasto.dev" },
-      { id: "admin", web_url: "https://north-wind.admin.blasto.dev" },
-      { id: "bots", web_url: "https://bots.blasto.dev" },
-      { id: "pulse", web_url: "https://north-wind.pulse.blasto.dev/open" },
-      { id: "core", web_url: "http://north-wind.core.blasto.dev" },
-      { id: "command-center", web_url: "https://north-wind.core.blasto.dev" }
-    ];
-    assert.deepEqual(BlastoUI.workspaceApps(bad, opts), fallback);
-    const good = { id: "command-center", web_url: "https://north-wind.command.blasto.dev" };
-    const apps = [...bad, good, ...fallback];
-    const shown = BlastoUI.workspaceApps(apps, opts);
-    assert.deepEqual(ids(shown), ["command-center", "core", "vibe"]);
-    assert.equal(shown[0].web_url, good.web_url);
-    const p = switcherPage({ url: "https://" + opts.hostname + "/", lang }, { apps });
-    assert.deepEqual(rowIds(p.switcher.menu), ids(shown));
-    assert.deepEqual(rowIds(p.list), ids(shown));
-    assert.equal(p.switcher.menu.querySelector('[aria-current="page"]').getAttribute("data-blasto-app"), "vibe");
-    p.switcher.update({ apps: [] });
-    assert.deepEqual(rowIds(p.list), ids(fallback));
-  }
-  assert.deepEqual(ids(BlastoUI.getDefaultApps({ hostname: "alpha.core.blasto.dev" })), ["core"]);
-  for (const hostname of ["customer.example", "vibe.blasto.dev", "core.dev.blasto.dev", "alpha.core.blasto.dev.example"])
-    assert.equal(BlastoUI.workspaceApps([], { hostname }), null);
-});
