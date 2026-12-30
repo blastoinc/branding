@@ -21,5 +21,5 @@ This specification governs all Blasto Inc presentation decks (`.pptx` and Google
 
 ## Bilingual & Voice Standards
 - Maintain parity between English (`en`) and formal Spanish (`es`, strictly `usted` register).
-- Never describe Blasto Node as free or included with Core. Position Blasto Node as adding a team's own computers as workers, and direct pricing questions to the Blasto team.
+- Position Blasto Node as adding a team's own computers as workers. Every Blasto product is free. Never add prices, plans or trials to a slide.
 - Command Center ships with every package and adapts automatically to the customer's owned modules.

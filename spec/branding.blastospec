@@ -4,11 +4,11 @@
   "name": "Blasto Inc Branding",
   "owner": "Blasto Inc",
   "repository": "blastoinc/branding",
-  "revision": 10,
+  "revision": 11,
   "purpose": "Single source of truth for Blasto Inc brand assets: logos, favicons, Open Graph cards, repository icons, GitHub social preview banners, design tokens, shared UI primitives and slide deck theme specifications.",
   "sources": ["README.md", "BRAND_GUIDELINES.md"],
   "contents": {
-    "contracts/": "app-switcher-v1.json defines the Cross-App Switcher catalog, plain-language EN/ES descriptions, layout, signed-out fallback, handoff rules, localized copy and entitlements response schema.",
+    "contracts/": "app-switcher-v1.json defines the Cross-App Switcher catalog, plain-language EN/ES descriptions, layout, signed-out fallback, handoff rules, localized copy and response schema.",
     "logos/": "Speed-B square marks (light, dark, solid, transparent), horizontal lockups (Blasto and Blasto Inc), favicon.svg, favicon.ico, favicon-32x32.png, apple-touch-icon.png, PWA icons and og-image-{light,dark}.png.",
     "repo-icons/": "<repo>.svg and <repo>-512.png icons for all 18 repositories, plus repo-icons-sheet.png.",
     "social-previews/": "<repo>-social.png GitHub social preview banners (1280x640) for all 18 repositories, plus repo-banners-sheet.png.",
@@ -105,7 +105,7 @@
     "sourceOfTruth": "Employee/user profile in Core"
   },
   "ui": {
-    "version": "2.5.2",
+    "version": "2.6.0",
     "global": "window.BlastoUI",
     "api": ["runAction", "toast", "setFormDirty", "hasUnsavedChanges", "confirmDialog", "promptDialog", "initNavSheet", "openNavSheet", "closeNavSheet", "isSameTabNavigation", "APP_SWITCHER_ORDER", "getDefaultApps", "sortSwitcherApps", "renderSwitcherItems", "initAppSwitcher", "statusStrip", "renderMarkdown", "getPreference", "setPreference", "resolveTheme", "applyTheme", "initTheme", "syncThemeControls", "setStrings", "checkOverflow"],
     "components": [".blasto-topbar", ".blasto-header", ".blasto-topbar-menu", ".blasto-topbar-brand", ".blasto-topbar-name", ".blasto-topbar-title", ".blasto-topbar-spacer", ".blasto-topbar-actions", ".blasto-topbar-account", ".blasto-app-switcher", ".blasto-app-switcher-btn", ".blasto-app-menu", ".blasto-app-list", ".blasto-app-item", ".blasto-nav-sheet", ".blasto-nav-backdrop", ".btn", ".action-error", ".status-strip", ".blasto-md", ".blasto-md-table", ".blasto-dialog", ".blasto-signin", ".blasto-signin-card", ".blasto-signin-links", ".toast-region", ".toast", ".form-status", ".theme-segmented", ".segmented", ".pill", ".module-pill", ".card"],
@@ -123,8 +123,8 @@
       "topBar": "The top bar names the app and holds the language and theme controls, so the card repeats neither the logo nor the app name"
     },
     "appHosts": {
-      "production": ["command.blasto.dev", "core.blasto.dev", "vibe.blasto.dev", "pulse.blasto.dev", "bots.blasto.dev", "admin.blasto.dev"],
-      "development": ["command.dev.blasto.dev", "core.dev.blasto.dev", "vibe.dev.blasto.dev", "pulse.dev.blasto.dev", "bots.dev.blasto.dev", "admin.dev.blasto.dev"]
+      "production": ["command.blasto.dev", "core.blasto.dev", "vibe.blasto.dev", "pulse.blasto.dev", "bots.blasto.dev"],
+      "development": ["command.dev.blasto.dev", "core.dev.blasto.dev", "vibe.dev.blasto.dev", "pulse.dev.blasto.dev", "bots.dev.blasto.dev"]
     }
   },
   "typography": {
@@ -181,7 +181,7 @@
     },
     {
       "id": "app-switcher",
-      "rule": "Show only entitled apps in the order defined by contracts/app-switcher-v1.json. Signed-out pages and missing or failed entitlements show the full default list for the same environment and never collapse to one app. Use the canonical names, descriptions and base icons across platforms. The Blasto Core description is \"Settings and connections\" in English and \"Configuración y conexiones\" in Spanish.",
+      "rule": "Show the apps in the order defined by contracts/app-switcher-v1.json. Every app is available, so leave one out only when it has no address or the user has no access to it. Addresses come from the app’s own settings or from Blasto Core, never from a license. Admin is not in the list, and clients ignore an unknown or old admin row. Signed-out pages and a missing or failed list show the default list on blasto.dev and never collapse there. On any other host they show only apps whose address they know and never link to blasto.dev. Use the canonical names, descriptions and base icons across platforms. The Blasto Core description is \"Settings and connections\" in English and \"Configuración y conexiones\" in Spanish.",
       "severity": "must"
     },
     {
@@ -211,7 +211,7 @@
     },
     {
       "id": "node-positioning",
-      "rule": "Blasto Node lets teams add their own computers as workers. Direct pricing questions to the Blasto team. Never claim that Core includes Node or that Node is free.",
+      "rule": "Blasto Node lets teams add their own computers as workers. Every Blasto product is free, including Blasto Node. Say so when cost comes up, and never add plans, trials, license keys or invitations to copy or designs. Model providers, Cloudflare or a database host may still charge for their own services.",
       "severity": "must"
     },
     {
