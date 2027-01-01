@@ -10,9 +10,10 @@ const source = read("ui/blasto-ui.js");
 const contract = JSON.parse(read("contracts/app-switcher-v1.json"));
 const BlastoUI = createRequire(import.meta.url)("../ui/blasto-ui.js");
 
-const ORDER = ["command-center", "core", "vibe", "pulse", "bots", "admin"];
-const PROD = ["command", "core", "vibe", "pulse", "bots", "admin"].map((host) => `https://${host}.blasto.dev`);
+const ORDER = ["command-center", "core", "vibe", "pulse", "bots"];
+const PROD = ["command", "core", "vibe", "pulse", "bots"].map((host) => `https://${host}.blasto.dev`);
 const DEV = PROD.map((url) => url.replace(".blasto.dev", ".dev.blasto.dev"));
+const NONE = PROD.map(() => "");
 const urls = (apps) => apps.map((app) => app.web_url);
 const ids = (apps) => Array.from(apps, (app) => app.id);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -195,28 +196,49 @@ test("the token mirror is byte-identical", () => {
 });
 
 /* ---------- Order, hostnames and descriptions ---------- */
-test("the canonical order has all 6 apps and matches the contract", () => {
+test("the canonical order has all 5 apps and matches the contract", () => {
   assert.deepEqual(BlastoUI.APP_SWITCHER_ORDER, ORDER);
   assert.deepEqual(contract.canonical_order, ORDER);
   assert.deepEqual(ids(contract.apps), ORDER);
 });
 
-test("default apps match the environment and never collapse", () => {
+test("default apps link to blasto.dev only from blasto.dev", () => {
   const cases = {
-    "command.blasto.dev": PROD, "admin.blasto.dev": PROD, "blasto.dev": PROD, "CORE.BLASTO.DEV:443": PROD,
-    "command.dev.blasto.dev": DEV, "admin.dev.blasto.dev": DEV, "dev.blasto.dev": DEV, "Vibe.Dev.Blasto.Dev.": DEV,
-    "blasto.customer.example": PROD, "localhost": PROD, "": PROD,
-    "core.dev.blasto.dev.evil.example": PROD, "notdev.blasto.dev": PROD,
+    "command.blasto.dev": PROD, "www.blasto.dev": PROD, "blasto.dev": PROD, "CORE.BLASTO.DEV:443": PROD,
+    "command.dev.blasto.dev": DEV, "www.dev.blasto.dev": DEV, "dev.blasto.dev": DEV, "Vibe.Dev.Blasto.Dev.": DEV,
+    "blasto.customer.example": NONE, "localhost": NONE, "": NONE,
+    "core.dev.blasto.dev.evil.example": NONE, "notblasto.dev": NONE, "notdev.blasto.dev": PROD,
   };
   for (const [hostname, expected] of Object.entries(cases)) assert.deepEqual(urls(BlastoUI.getDefaultApps({ hostname })), expected, hostname);
-  assert.deepEqual(urls(BlastoUI.getDefaultApps()), PROD, "no location at all");
+  assert.deepEqual(urls(BlastoUI.getDefaultApps()), NONE, "no location at all");
   assert.deepEqual(Array.from(urls(page().ui.getDefaultApps())), DEV, "reads location.hostname");
 });
 
-test("only includeAdmin: false leaves Admin out", () => {
+test("Admin is gone and an old admin row is ignored", () => {
   const hostname = "bots.blasto.dev";
-  assert.deepEqual(ids(BlastoUI.getDefaultApps({ hostname, includeAdmin: false })), ORDER.slice(0, 5));
-  for (const includeAdmin of [undefined, null, true]) assert.equal(BlastoUI.getDefaultApps({ hostname, includeAdmin }).length, 6);
+  for (const includeAdmin of [undefined, true, false]) assert.deepEqual(ids(BlastoUI.getDefaultApps({ hostname, includeAdmin })), ORDER);
+  const old = { id: "admin", name: "Blasto Admin", web_url: "https://admin.customer.example" };
+  assert.deepEqual(BlastoUI.sortSwitcherApps([old]), []);
+  const p = switcherPage({ url: "https://core.customer.example/", module: "core" }, { apps: [old, ...["vibe", "core"].map((id) => ({ id, web_url: `https://${id}.customer.example` }))] });
+  assert.deepEqual(rowIds(p.switcher.menu), ["core", "vibe"]);
+  assert.ok(!p.trigger.hidden);
+  p.switcher.update({ apps: [old, { id: "core", web_url: "https://core.customer.example" }] });
+  assert.ok(p.trigger.hidden && p.list.hidden, "the admin row does not count as an app");
+  assert.match(contract.rules.unknown_apps, /must ignore .* admin /);
+  assert.ok(!JSON.stringify([contract.apps, contract.switcher_schema]).includes("admin"));
+});
+
+test("a self-hosted page without addresses never links to blasto.dev", () => {
+  for (const module of ["core", undefined]) {
+    const p = switcherPage({ url: "https://core.customer.example/", module });
+    assert.deepEqual(rowIds(p.list), module ? ["core"] : []);
+    assert.equal(p.body.querySelectorAll("a[href]").length, 0);
+    assert.ok(p.trigger.hidden && p.list.hidden, "nothing to switch to");
+    p.trigger.click();
+    assert.ok(p.switcher.menu.hidden);
+    p.switcher.update({ apps: ["core", "bots"].map((id) => ({ id, web_url: `https://${id}.customer.example` })) });
+    assert.ok(!p.trigger.hidden, "addresses from the owner's settings bring it back");
+  }
 });
 
 test("default apps carry the contract's names, schemes and descriptions", () => {
@@ -260,14 +282,14 @@ test("no em dashes in the kit, contract, spec or docs", () => {
   }
 });
 
-test("sortSwitcherApps orders, removes duplicates, fills gaps and leaves its input alone", () => {
+test("sortSwitcherApps orders, removes duplicates and unknown apps, fills gaps and leaves its input alone", () => {
   const input = [
-    { id: "admin", web_url: "https://a.example" }, { id: "extra", name: "Extra" }, null, { id: "vibe", name: "Vibe", description: "Custom" },
+    { id: "bots", web_url: "https://a.example" }, { id: "extra", name: "Extra" }, { id: "constructor" }, null, { id: "vibe", name: "Vibe", description: "Custom" },
     { id: "core", description: { en: "Only English" } }, { id: "vibe", name: "Again" }, { id: "command-center" },
   ];
   const before = JSON.stringify(input);
   const sorted = BlastoUI.sortSwitcherApps(input, { lang: "es" });
-  assert.deepEqual(ids(sorted), ["command-center", "core", "vibe", "admin", "extra"]);
+  assert.deepEqual(ids(sorted), ["command-center", "core", "vibe", "bots"]);
   assert.equal(sorted[0].name, "Command Center");
   assert.equal(sorted[1].description, contract.apps[1].description.es, "a missing language falls back to the catalog");
   assert.equal(sorted[1].descriptions.en, "Only English");
@@ -281,7 +303,7 @@ test("sortSwitcherApps orders, removes duplicates, fills gaps and leaves its inp
 
 /* ---------- Rendering ---------- */
 for (const lang of ["en", "es"]) {
-  test(`the desktop menu and the mobile sheet show the same 6 apps (${lang})`, () => {
+  test(`the desktop menu and the mobile sheet show the same 5 apps (${lang})`, () => {
     const p = switcherPage({ lang });
     for (const root of [p.switcher.menu, p.list]) {
       assert.deepEqual(rowIds(root), ORDER);
@@ -342,9 +364,9 @@ test("the menu opens, moves with the keyboard and closes on Escape or an outside
   assert.equal(p.trigger.getAttribute("aria-expanded"), "true");
   const at = (index) => assert.equal(p.document.activeElement, p.rows()[index]);
   at(0);
-  key(p, "ArrowUp"); at(5);
+  key(p, "ArrowUp"); at(4);
   key(p, "ArrowDown"); at(0);
-  key(p, "End"); at(5);
+  key(p, "End"); at(4);
   key(p, "Home"); at(0);
   key(p, "Escape");
   closed();
@@ -352,7 +374,7 @@ test("the menu opens, moves with the keyboard and closes on Escape or an outside
   key(p, "ArrowDown"); at(0);
   key(p, "Tab");
   closed();
-  key(p, "ArrowUp"); at(5);
+  key(p, "ArrowUp"); at(4);
   p.document.fire(menu, "pointerdown", { pointerType: "touch" });
   assert.equal(menu.hidden, false, "a tap inside keeps it open");
   p.document.fire(p.body, "pointerdown", { pointerType: "touch" });
@@ -375,22 +397,22 @@ test("choosing an app navigates; choosing the current one only closes the menu",
   key(p, "End");
   key(p, " ");
   assert.equal(p.switcher.menu.hidden, true);
-  assert.deepEqual(p.assigned, ["https://admin.dev.blasto.dev/"]);
+  assert.deepEqual(p.assigned, ["https://bots.dev.blasto.dev/"]);
 });
 
 test("update, collapse, repeated init and destroy", () => {
   const p = switcherPage();
   const one = [{ id: "core", web_url: "https://core.customer.example" }];
   p.switcher.update({ apps: one });
-  assert.ok(p.trigger.hidden && p.list.hidden, "one entitled app shows no switcher");
+  assert.ok(p.trigger.hidden && p.list.hidden, "one app shows no switcher");
   p.switcher.update({ apps: [], lang: "es" });
   assert.ok(!p.trigger.hidden && !p.list.hidden);
   assert.deepEqual(rowIds(p.list), ORDER);
   assert.equal(p.list.querySelector(".blasto-app-item-desc").textContent, contract.apps[0].description.es);
 
-  const again = p.ui.initAppSwitcher({ includeAdmin: false });
+  const again = p.ui.initAppSwitcher();
   assert.equal(p.document.querySelectorAll(".blasto-app-menu").length, 1);
-  assert.deepEqual(rowIds(again.menu), ORDER.slice(0, 5));
+  assert.deepEqual(rowIds(again.menu), ORDER);
   p.trigger.click();
   assert.equal(again.menu.hidden, false, "one click handler, not two");
   again.destroy();

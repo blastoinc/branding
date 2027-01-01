@@ -21,10 +21,10 @@ Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Gr
 
 | Directory / File | Contents |
 |---|---|
-| [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json) | Cross-App Switcher v1 app catalog, EN/ES descriptions, layout, signed-out fallback, handoff rules, EN/ES copy and entitlements response schema |
+| [`contracts/app-switcher-v1.json`](contracts/app-switcher-v1.json) | Cross-App Switcher v1 app catalog, EN/ES descriptions, layout, signed-out fallback, handoff rules, EN/ES copy and response schema |
 | `BRAND_GUIDELINES.md` | Official color palette, typography, logo clearspace/don'ts, platform badge rules, and EN/ES `usted` voice standards |
 | `tokens/` | `brand-tokens.json` and `brand-tokens.css` 2.0.0: 06 Light (Iridescent Horizon) and 03 Dark (Dusk Atelier) tokens, module accents, status colors and the `theme_preference` contract |
-| `ui/` | Shared primitives 2.5.2 for every module: `blasto-ui.css`, `blasto-ui.js`, `theme-head-snippet.html` and `version.json` |
+| `ui/` | Shared primitives 2.6.0 for every module: `blasto-ui.css`, `blasto-ui.js`, `theme-head-snippet.html` and `version.json` |
 | `logos/` | Speed-B square marks (light, dark, solid, transparent), horizontal lockups (`Blasto` & `Blasto Inc`), `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, PWA icons, and `og-image-{light,dark}.png` (06 Light and 03 Dark Dusk Atelier) |
 | `repo-icons/` | Individual `<repo>.svg` + `<repo>-512.png` icons for all 18 `blastoinc` repos + `repo-icons-sheet.png` |
 | `social-previews/` | Individual `<repo>-social.png` (1280×640) GitHub social preview banners for all 18 repos + `repo-banners-sheet.png`, on the 03 Dark (Dusk Atelier) palette |
@@ -32,7 +32,7 @@ Single source of truth for **Blasto Inc** brand assets: logos, favicons, Open Gr
 | `templates/` | `slide-palette-spec.md` and `deck-theme-tokens.json` for presentations and brochures |
 | `spec/` | `branding.blastospec`, the BlastoSpec for this repository (JSON content) |
 
-Blasto Node lets teams add their own computers as workers. Direct pricing questions to the Blasto team.
+Blasto Node lets teams add their own computers as workers. Every Blasto product is free, including Blasto Node. Say so when cost comes up, and never add plans, trials, license keys or invitations to copy or designs. Model providers, Cloudflare or a database host may still charge for their own services.
 
 ---
 
@@ -90,7 +90,7 @@ Copy `ui/` into the module, pin it to `ui/version.json`, and do not edit the cop
 
 ```js
 BlastoUI.initNavSheet();
-const switcher = BlastoUI.initAppSwitcher();              // signed out: all 6 apps for this environment
+const switcher = BlastoUI.initAppSwitcher();              // signed out: the default list
 switcher.update({ apps: payload.switcher.entitled_apps }); // signed in: the server's list
 BlastoUI.initTheme({ profilePreference: user.theme_preference, onChange: saveThemeToProfile });
 
@@ -116,7 +116,7 @@ BlastoUI.checkOverflow(); // development only
 
 - `runAction` expects the task to reject on failure, so make API helpers throw on non-2xx responses. An error's `status` and `requestId` appear under *Details*.
 - `initAppSwitcher` finds the current app from `<html data-module>`, then the hostname, or takes `currentApp`. Icons load from `/repo-icons/<id>.svg`; pass `iconBase` if the app serves them elsewhere. Pass `lang` if it differs from `<html lang>`.
-- An empty or missing `apps` list shows `BlastoUI.getDefaultApps()`. `*.dev.blasto.dev` pages link only to development and all other pages link only to production. A list with exactly one app hides the switcher, as the contract requires, so do not pass a one-app list for signed-out visitors.
+- An empty or missing `apps` list shows `BlastoUI.getDefaultApps()`. Pages on `dev.blasto.dev` link only to development and pages on `blasto.dev` only to production. On any other host the default apps have an empty `web_url` and stay hidden, so pass `apps` with the addresses from your own settings. A list with fewer than two apps to show hides the switcher, as the contract requires. Unknown ids, such as `admin` from an older server, are ignored.
 - `confirmDialog` and `promptDialog` replace the browser's plain `confirm()` and `prompt()`. They return promises, so `await` them. Escape and Cancel count as no. Use `danger: true` for anything that deletes or cannot be undone.
 - Sign-in pages use `<main class="blasto-signin"><section class="blasto-signin-card">` with a heading, an optional sentence, a full-width button and optional `.blasto-signin-links`. The top bar names the app and holds language and theme, so do not repeat them in the card.
 - `renderMarkdown` returns an HTML string in a `.blasto-md` wrapper that is safe for `innerHTML`. It supports headings, bold, italic, strikethrough, inline and fenced code, pipe tables, lists, quotes, rules and links. A typed `https://` or `http://` address becomes a link too. Raw HTML shows as text, images become links, and a link that is not `https:`, `http:`, `mailto:` or a `/` path keeps only its label. An app that shows single line breaks sets `white-space: pre-line` on `.blasto-md :is(p, li)`. Do not decode or edit the result before inserting it.

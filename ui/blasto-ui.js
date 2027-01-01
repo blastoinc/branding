@@ -1,4 +1,4 @@
-/*! Blasto UI 2.5.2: shared browser helpers. Vendored from blastoinc/branding/ui; do not edit copies.
+/*! Blasto UI 2.6.0: shared browser helpers. Vendored from blastoinc/branding/ui; do not edit copies.
     Classic script, no dependencies. Exposes window.BlastoUI. Pair with blasto-ui.css.
     Node can load it too (module.exports, or globalThis.BlastoUI from an ES module) for tests and server rendering. */
 (function (window, document) {
@@ -552,7 +552,7 @@
   }
 
   /* ---------- App switcher: contracts/app-switcher-v1.json ---------- */
-  var APP_SWITCHER_ORDER = ["command-center", "core", "vibe", "pulse", "bots", "admin"];
+  var APP_SWITCHER_ORDER = ["command-center", "core", "vibe", "pulse", "bots"];
   // Mirrors the contract's names, uri_scheme and descriptions. host is the first label of the app's public hostname.
   var APP_CATALOG = {
     "command-center": {
@@ -574,10 +574,6 @@
     bots: {
       name: "Blasto Bots", host: "bots", uri_scheme: "blasto-bots://",
       en: "Create bots that help your team", es: "Cree bots que ayuden a su equipo"
-    },
-    admin: {
-      name: "Blasto Admin", host: "admin", uri_scheme: null,
-      en: "Manage licenses and billing", es: "Administre licencias y facturación"
     }
   };
 
@@ -588,33 +584,33 @@
   }
 
   /**
-   * The full app list for signed-out pages and failed or missing entitlement responses. Development hosts
-   * (*.dev.blasto.dev) link to development; every other host links to production.
-   * opts: hostname (this page), includeAdmin (true; only an explicit false drops Admin), lang
+   * The full app list for signed-out pages and failed or missing app lists. Pages on blasto.dev link to production and
+   * pages on dev.blasto.dev to development. On any other host web_url is empty, because the kit cannot know where the
+   * owner runs the other apps. An app without an address is not shown.
+   * opts: hostname (this page), lang
    */
   function getDefaultApps(opts) {
     opts = opts || {};
-    var domain = /(^|\.)dev\.blasto\.dev$/.test(hostnameOf(opts)) ? "dev.blasto.dev" : "blasto.dev";
-    var ids = APP_SWITCHER_ORDER.filter(function (id) { return id !== "admin" || opts.includeAdmin !== false; });
-    return sortSwitcherApps(ids.map(function (id) {
+    var domain = (hostnameOf(opts).match(/(?:^|\.)((?:dev\.)?blasto\.dev)$/) || [])[1];
+    return sortSwitcherApps(APP_SWITCHER_ORDER.map(function (id) {
       var entry = APP_CATALOG[id];
-      return { id: id, name: entry.name, icon_key: id, web_url: "https://" + entry.host + "." + domain, uri_scheme: entry.uri_scheme, sso_handoff: true };
+      return { id: id, name: entry.name, icon_key: id, web_url: domain ? "https://" + entry.host + "." + domain : "", uri_scheme: entry.uri_scheme, sso_handoff: true };
     }), opts);
   }
 
   /**
-   * Returns copies in canonical order, one per id, with unknown ids last. Fills in a missing name, icon_key,
+   * Returns copies in canonical order, one per id. Ignores unknown ids, such as "admin" from an older server. Fills in a missing name, icon_key,
    * descriptions ({ en, es }) and description (the text for opts.lang or the page language).
    */
   function sortSwitcherApps(apps, opts) {
     var language = locale(opts && opts.lang);
     var seen = {};
-    var rank = function (app) { var i = APP_SWITCHER_ORDER.indexOf(app.id); return i < 0 ? APP_SWITCHER_ORDER.length : i; };
+    var rank = function (app) { return APP_SWITCHER_ORDER.indexOf(app.id); };
     return Array.from(apps || []).filter(function (app) {
-      if (!app || !app.id || seen["$" + app.id]) return false;
+      if (!app || !catalogEntry(app.id) || seen["$" + app.id]) return false;
       return (seen["$" + app.id] = true);
     }).map(function (app) {
-      var entry = catalogEntry(app.id) || { name: app.id, en: "", es: "" };
+      var entry = catalogEntry(app.id);
       var own = app.descriptions || app.description; // a plain string is already in the reader's language
       if (typeof own === "string" && own) own = { en: own, es: own };
       own = own || {};
@@ -656,17 +652,18 @@
   // Same origin rule as the contract: HTTPS, or HTTP on this computer only.
   function safeAppUrl(url) { return /^(https:\/\/[^/?#@\s]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)(\/|$)/i.test(url || ""); }
 
-  /** The list to show: usable apps in canonical order, or the full default list when the host has none. */
+  /** The list to show: apps with an address, plus the current one, in canonical order. Uses the default list when the host has none. */
   function switcherApps(apps, opts) {
     var current = currentAppId(opts);
-    var usable = sortSwitcherApps(apps, opts).filter(function (app) { return app.id === current || safeAppUrl(app.web_url); });
-    return usable.length ? usable : getDefaultApps(opts);
+    var usable = function (list) { return list.filter(function (app) { return app.id === current || safeAppUrl(app.web_url); }); };
+    var own = usable(sortSwitcherApps(apps, opts));
+    return own.length ? own : usable(getDefaultApps(opts));
   }
 
   /**
    * Replaces the content of container with the app list and returns its rows. The desktop menu and the navigation sheet share it.
    * apps: entitled_apps from the server; empty or missing shows getDefaultApps(opts).
-   * opts: currentApp, lang, hostname, includeAdmin, iconBase ("/repo-icons/"), iconUrl(app), heading (true), menu (true inside role="menu")
+   * opts: currentApp, lang, hostname, iconBase ("/repo-icons/"), iconUrl(app), heading (true), menu (true inside role="menu")
    */
   function renderSwitcherItems(container, apps, opts) {
     opts = opts || {};
@@ -730,7 +727,7 @@
    * opts: trigger ("[data-blasto-app-switcher]"), menu (created after the trigger when missing),
    *       navList ("[data-blasto-app-list]", null for none), apps, plus every renderSwitcherItems option except menu
    * Returns { open(), close(), toggle(), update(patch), destroy(), apps, menu }, or null without a trigger or list.
-   * One entitled app hides the button and the lists, as the contract requires. No apps at all shows the full default list.
+   * Fewer than two apps hide the button and the lists, as the contract requires. No apps at all shows the default list.
    */
   function initAppSwitcher(opts) {
     opts = Object.assign({}, opts);
@@ -1461,7 +1458,7 @@
   }
 
   window.BlastoUI = {
-    version: "2.5.2",
+    version: "2.6.0",
     runAction: runAction,
     toast: toast,
     setFormDirty: setFormDirty,
